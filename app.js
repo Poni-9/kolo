@@ -251,6 +251,8 @@ async function ysync(say){if(YT_.busy)return;if(!cid()){say('Najprej vpiši Goog
   for(const x of(await yapi('videos?part=id&myRating=dislike&maxResults=50')).items||[]){const id=lib.get(x.id);if(!id||done.has(x.id))continue;mark(x.id);if(song(id)&&!song(id).del){remove(id);$('toast').hidden=true;minus++}}
   if(S.gkey&&Object.keys(S.sug).length<10){say('Gemini išče nove pesmi …');L.wait=0;await lmore(true)}
   say('Pripravljam seznam …');if(S.ypl){const p=await yapi('playlists?part=id&id='+S.ypl);if(!p.items?.length)S.ypl=''}
+  // Druga naprava je seznam morda že ustvarila: uporabi istega
+  if(!S.ypl){let p='';do{const r=await yapi('playlists?part=snippet&mine=true&maxResults=50'+(p?'&pageToken='+p:''));S.ypl=(r.items||[]).find(x=>x.snippet?.title==='Kolo: nove za klavir')?.id||'';p=r.nextPageToken}while(p&&!S.ypl)}
   if(!S.ypl){S.ypl=(await yapi('playlists?part=snippet,status','POST',{snippet:{title:'Kolo: nove za klavir',description:'Seznam polni aplikacija Kolo pesmi.'},status:{privacyStatus:'private'}})).id;save()}
   let items=[],pt='';do{const p=await yapi('playlistItems?part=snippet&maxResults=50&playlistId='+S.ypl+(pt?'&pageToken='+pt:''));items.push(...p.items||[]);pt=p.nextPageToken}while(pt&&items.length<150);
   const inList=new Set();let del=0;for(const x of items){const i=x.snippet.resourceId.videoId,id=lib.get(i),s=id&&song(id);if(id&&(S.on.includes(id)||!s||s.del)&&del<20){await yapi('playlistItems?id='+encodeURIComponent(x.id),'DELETE');del++}else inList.add(i)}
