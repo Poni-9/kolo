@@ -60,7 +60,7 @@ h3{font-size:17px;margin:26px 0 8px}label.l{display:block;font-weight:600;margin
 summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:pointer}details{border-bottom:1px solid var(--line)}
 #kb{display:block;width:100%;max-width:560px}#ch{display:flex;flex-wrap:wrap;gap:6px 20px;font-weight:700;font-size:18px;margin:12px 0}
 #tip{white-space:pre-wrap;max-width:65ch;margin:12px 0}
-#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:11px 18px;font-weight:600;z-index:20;width:max-content;max-width:calc(100% - 32px)}
+#rmm[aria-pressed=true]{background:var(--bad);color:#2b0704}#toast button{min-height:32px;padding:2px 4px 2px 14px;font-weight:700;text-decoration:underline}#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:11px 18px;font-weight:600;z-index:20;width:max-content;max-width:calc(100% - 32px)}
 #lp{aspect-ratio:16/9;width:100%;border-radius:12px;overflow:hidden;background:#000}#lp iframe{width:100%;height:100%;border:0;display:block}
 #lt{font-size:clamp(24px,5vw,34px);line-height:1.15;margin-top:18px}
 #lc{display:flex;justify-content:center;align-items:center;gap:26px;margin:22px 0 14px}#lc button{width:60px;height:60px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--s2)}#lc #llike{width:84px;height:84px}#llike svg{width:38px;height:38px}#llike[aria-pressed=true]{background:var(--acc);color:#06142b}#llike[aria-pressed=true] svg{fill:currentColor}
@@ -79,7 +79,7 @@ summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:p
  <div class="top"><button class="ic" data-back aria-label="Nazaj"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mh">Pesmi</h2></div>
  <div id="tabs"><button data-tab="pesmi">Pesmi</button><button data-tab="dodaj">Dodaj</button><button data-tab="duri">Tonalitete</button><button data-tab="nast">Nastavitve</button></div>
  <div id="pesmi"><input class="f" id="q" type="search" placeholder="Išči" aria-label="Išči pesem"><div class="sc" id="cats"></div>
-  <div class="r" style="justify-content:space-between;margin-top:0"><span class="m" id="cnt"></span><button class="b" id="allb"></button></div><div id="list"></div></div>
+  <div class="r" style="justify-content:space-between;margin-top:0"><span class="m" id="cnt"></span><span style="display:flex;gap:8px"><button class="b" id="rmm" aria-pressed="false">Odstrani</button><button class="b" id="allb"></button></span></div><div id="list"></div></div>
  <div id="dodaj" hidden>
   <label class="l" for="ask" style="margin-top:0">Kaj naj dodam?</label><textarea class="f" id="ask" rows="3" enterkeyhint="done" placeholder="10 slovenskih popevk&#10;ali: Imagine, Siva pot, Perfect"></textarea>
   <div class="r"><button class="p" id="find" style="flex:1">Dodaj na kolo</button><button class="b" id="mic" hidden>Povej</button></div><p class="m" id="as" role="status" style="margin-top:10px"></p><div id="cands"></div>
@@ -98,6 +98,7 @@ summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:p
   <label class="tg">Ob vrtenju pesmi zavrti tudi tonaliteto<input type="checkbox" id="both"></label>
   <label class="tg">Brez ponavljanja pesmi<input type="checkbox" id="norep"></label>
   <label class="tg">Zvok in vibriranje<input type="checkbox" id="snd"></label>
+  <details id="gone" hidden style="margin-top:22px"><summary></summary><div></div></details>
   <h3>Prenos na drugo napravo</h3><p class="m">Kopiraj podatke tukaj in jih prilepi na drugi napravi. Ključa ne vsebujejo.</p>
   <div class="r"><button class="b" id="exp">Kopiraj moje podatke</button></div><textarea class="f" id="impt" rows="2" placeholder="Prilepi podatke" aria-label="Podatki za uvoz" style="margin-top:10px"></textarea><div class="r"><button class="b" id="imp">Uvozi</button></div>
   <details style="margin-top:22px"><summary>Napredno</summary><label class="l" for="gm">Gemini model</label><input class="f" id="gm" autocapitalize="off" spellcheck="false" style="margin-bottom:16px"></details>
@@ -105,9 +106,9 @@ summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:p
 </div></section>
 
 <section class="pg" id="songp" aria-label="Pesem"><div>
- <div class="top"><button class="ic" data-back aria-label="Nazaj"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2></h2><button class="ic h" id="fav" aria-label="Priljubljena"><svg class="i" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11Z"/></svg></button><button class="ic" id="edb" aria-label="Uredi"><svg class="i" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18Z"/></svg></button></div>
+ <div class="top"><button class="ic" data-back aria-label="Nazaj"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2></h2><button class="ic h" id="fav" aria-label="Priljubljena"><svg class="i" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11Z"/></svg></button><button class="ic" id="edb" aria-label="Uredi"><svg class="i" viewBox="0 0 24 24"><path d="M5 19l1-4L16 5l3 3L9 18Z"/></svg></button><button class="ic" id="rm" aria-label="Odstrani pesem"><svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg></button></div>
  <h2 id="st"></h2><p class="m" id="sb" style="margin-top:4px"></p>
- <form id="ed" class="or" hidden><label class="l" for="et" style="margin-top:0">Naslov</label><input class="f" id="et" required><label class="l" for="eb">Izvajalec</label><input class="f" id="eb"><label class="l" for="ek">Original</label><select class="f" id="ek"></select><div class="r"><button class="p">Shrani</button><button type="button" id="edel" style="color:var(--bad)">Izbriši pesem</button></div></form>
+ <form id="ed" class="or" hidden><label class="l" for="et" style="margin-top:0">Naslov</label><input class="f" id="et" required><label class="l" for="eb">Izvajalec</label><input class="f" id="eb"><label class="l" for="ek">Original</label><select class="f" id="ek"></select><div class="r"><button class="p">Shrani</button></div></form>
  <div class="or"><b id="so"></b><p class="m" id="sn"></p><div class="r"><label for="sk">Igraj v</label><select class="f" id="sk" style="width:auto"></select><button class="b" id="to">Original</button></div></div>
  <iframe id="pl" hidden title="YouTube posnetek" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
  <h3>Posnetki</h3><div id="vids"></div>
@@ -123,7 +124,7 @@ summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:p
  <div style="text-align:center"><h2 id="lt"></h2><p class="m" id="lb" style="margin-top:4px"></p>
  <div id="lc"><button id="lprev" aria-label="Prejšnja"><svg class="i" viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6 6v12"/></svg></button><button id="llike" aria-label="Všeč mi je, daj na kolo"><svg class="i" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11Z"/></svg></button><button id="lnext" aria-label="Naslednja"><svg class="i" viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18 6v12"/></svg></button></div>
  <p class="m" id="ls" role="status">Kar všečkaš, gre na kolo.</p>
- <div class="r" style="justify-content:center"><button class="b" id="lalt">Druga izvedba</button><a class="lk" id="lyt" target="_blank" rel="noopener">YouTube</a><a class="lk" id="lym" target="_blank" rel="noopener">YouTube Music</a></div></div></div>
+ <div class="r" style="justify-content:center"><button class="b" id="lrm" style="display:inline-flex;align-items:center;gap:8px"><svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg>Ni zame</button><button class="b" id="lalt">Druga izvedba</button><a class="lk" id="lyt" target="_blank" rel="noopener">YouTube</a><a class="lk" id="lym" target="_blank" rel="noopener">YouTube Music</a></div></div></div>
 </div></section>
 <div id="toast" role="status" hidden></div>
 <script src="songs.js"></script><script src="app.js"></script>
