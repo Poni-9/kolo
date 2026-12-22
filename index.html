@@ -61,7 +61,7 @@ summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:p
 #kb{display:block;width:100%;max-width:560px}#ch{display:flex;flex-wrap:wrap;gap:6px 20px;font-weight:700;font-size:18px;margin:12px 0}
 #tip{white-space:pre-wrap;max-width:65ch;margin:12px 0}
 #rmm[aria-pressed=true]{background:var(--bad);color:#2b0704}#toast button{min-height:32px;padding:2px 4px 2px 14px;font-weight:700;text-decoration:underline}#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:11px 18px;font-weight:600;z-index:20;width:max-content;max-width:calc(100% - 32px)}
-#lp{aspect-ratio:16/9;width:100%;border-radius:12px;overflow:hidden;background:#000}#lp iframe{width:100%;height:100%;border:0;display:block}
+#lwhy{display:grid;gap:8px;max-width:420px;margin:14px auto 0;text-align:left}#lwhy>p,#lwx{text-align:center}#lwhy .m{display:block;font-weight:400}#lp{aspect-ratio:16/9;width:100%;border-radius:12px;overflow:hidden;background:#000}#lp iframe{width:100%;height:100%;border:0;display:block}
 #lt{font-size:clamp(24px,5vw,34px);line-height:1.15;margin-top:18px}
 #lc{display:flex;justify-content:center;align-items:center;gap:26px;margin:22px 0 14px}#lc button{width:60px;height:60px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--s2)}#lc #llike{width:84px;height:84px}#llike svg{width:38px;height:38px}#llike[aria-pressed=true]{background:var(--acc);color:#06142b}#llike[aria-pressed=true] svg{fill:currentColor}
 .lk{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--s2);font-weight:600;text-decoration:none}
@@ -94,7 +94,7 @@ summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:p
   <h3>Samodejno iskanje boljših posnetkov</h3>
   <select class="f" id="auto" aria-label="Pogostost"><option value="1">Enkrat na dan, ko odprem aplikacijo</option><option value="7">Enkrat na teden</option><option value="0">Izklopljeno</option></select>
   <p class="m" id="scan" role="status" style="margin-top:8px"></p><div class="r"><button class="b" id="now">Poišči zdaj</button></div>
-  <h3>YouTube in YouTube Music</h3><p class="m">Na tvojem YouTubu naredi zaseben seznam novih pesmi. Kar tam všečkaš, gre na kolo, palec dol pa pesem odstrani.</p>
+  <h3>YouTube in YouTube Music</h3><p class="m">Na tvojem YouTubu naredi zaseben seznam novih pesmi. Kar tam všečkaš, gre na kolo, palec dol pa odstrani to izvedbo.</p>
   <div id="cidb"><label class="l" for="cid">Google Client ID</label><input class="f" id="cid" autocapitalize="off" spellcheck="false" placeholder="….apps.googleusercontent.com"></div>
   <div class="r"><button class="p" id="ysync">Poveži in uskladi</button><a class="lk" id="ypl" target="_blank" rel="noopener" hidden>Odpri seznam</a></div><p class="m" id="ysm" role="status" style="margin-top:8px"></p>
   <h3>Kolo</h3>
@@ -127,6 +127,7 @@ summary{min-height:50px;display:flex;align-items:center;font-weight:600;cursor:p
  <div style="text-align:center"><h2 id="lt"></h2><p class="m" id="lb" style="margin-top:4px"></p>
  <div id="lc"><button id="lprev" aria-label="Prejšnja"><svg class="i" viewBox="0 0 24 24"><path d="M18 6v12l-9-6zM6 6v12"/></svg></button><button id="llike" aria-label="Všeč mi je, daj na kolo"><svg class="i" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11Z"/></svg></button><button id="lnext" aria-label="Naslednja"><svg class="i" viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18 6v12"/></svg></button></div>
  <p class="m" id="ls" role="status">Kar všečkaš, gre na kolo.</p>
+ <div id="lwhy" hidden role="group" aria-label="Zakaj ni zate?"><p style="font-weight:600">Kaj te moti?</p><button class="b" data-why="v">Slaba izvedba<span class="m">Pesem ostane, poišče drugega pianista</span></button><button class="b" data-why="s">Pesem mi ni všeč<span class="m">Take in podobnih ne predlaga več</span></button><button class="b" data-why="k">Ni dobra za klavir<span class="m">Pesem odstrani, slog glasbe pa ostane</span></button><button class="b" data-why="p">To že preveč poznam<span class="m">Pesem odstrani, podobne še predlaga</span></button><button id="lwx">Prekliči</button></div>
  <button class="p" id="lsync" style="margin-top:14px">Uskladi z YouTubom</button>
  <div class="r" style="justify-content:center"><button class="b" id="lrm" style="display:inline-flex;align-items:center;gap:8px"><svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></svg>Ni zame</button><button class="b" id="lalt">Druga izvedba</button><a class="lk" id="lyt" target="_blank" rel="noopener">YouTube</a><a class="lk" id="lym" target="_blank" rel="noopener">YouTube Music</a></div></div></div>
 </div></section>
