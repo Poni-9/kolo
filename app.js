@@ -12,10 +12,10 @@ $('sk').innerHTML=KOPT;$('ek').innerHTML=$('mk').innerHTML='<option value="-1">N
 function kidx(t){const m=String(t||'').trim().match(/^([a-h](?:is|es|s)?)[\s-]*(dur|mol)$/i);if(!m)return -1;const mol=/mol/i.test(m[2]);let n=m[1].toLowerCase();n=({cis:mol?'cis':'des',des:mol?'cis':'des',dis:'es',fis:mol?'fis':'ges',ges:mol?'fis':'ges',gis:mol?'gis':'as',as:mol?'gis':'as',ais:'b',ces:'h'})[n]||n;return KEYS.findIndex(k=>k.mol===mol&&k.n.toLowerCase()===n)}
 
 // ---------- Shramba (samo ta naprava) ----------
-const DEF={on:[],ed:{},own:{},vid:{},keys:null,both:false,norep:true,snd:true,auto:1,last:0,scan:'',bag:[],gkey:'',gmodel:'gemini-flash-latest',cs:null,ck:0};
+const DEF={on:[],ed:{},own:{},vid:{},keys:null,both:false,norep:true,snd:true,auto:1,last:0,scan:'',bag:[],gkey:'',gmodel:'gemini-flash-latest',cs:null,ck:0,sug:{},heard:[],lsrc:'Nove'};
 let S={...DEF};try{S={...DEF,...JSON.parse(localStorage.getItem('kolo-pesmi')||'{}')}}catch{}
 const save=()=>{try{localStorage.setItem('kolo-pesmi',JSON.stringify(S))}catch{toast('Shranjevanje na tej napravi ni uspelo.')}};
-const song=id=>{const b=BASE[id]||S.own[id];return b?{...b,...S.ed[id],id}:null};
+const song=id=>{const b=BASE[id]||S.own[id]||S.sug[id];return b?{...b,...S.ed[id],id}:null};
 const songs=()=>[...Object.keys(BASE),...Object.keys(S.own)].map(song).filter(s=>s&&!s.del);
 const onWheel=()=>S.on.map(song).filter(s=>s&&!s.del);
 const okey=s=>s.k>=0?{k:s.k,z:s.ks}:S.vid[s.id]?.k>=0?{k:S.vid[s.id].k,z:'z'}:{k:-1};
@@ -139,7 +139,7 @@ const TN={pesmi:'Pesmi',dodaj:'Dodaj',duri:'Tonalitete',nast:'Nastavitve'};
 function tab(t){for(const i in TN)$(i).hidden=i!==t;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===t));$('mh').textContent=TN[t];({pesmi:list,duri:keys,nast:sett,dodaj(){if(!S.gkey)$('as').textContent=ERR.no}})[t]();$('more').scrollTop=0}
 // Nazaj (puščica ali gumb na telefonu) od kjerkoli pelje naravnost na prvo stran, zato je v zgodovini vedno največ en korak
 const open=id=>{const first=!document.querySelector('.pg.on');$(id).classList.add('on');$(id).scrollTop=0;if(first)history.pushState({pg:1},'')};
-addEventListener('popstate',()=>{document.querySelectorAll('.pg.on').forEach(p=>p.classList.remove('on'));stop();$('ed').hidden=true;wheels()});
+addEventListener('popstate',()=>{document.querySelectorAll('.pg.on').forEach(p=>p.classList.remove('on'));stop();lstop();$('ed').hidden=true;wheels()});
 $('plus').onclick=()=>{if(!adding){added=[];cands();$('as').textContent=''}tab('dodaj');open('more');setTimeout(()=>$('ask').focus(),280)};
 $('menu').onclick=()=>{tab('pesmi');open('more')};$('pick').onclick=()=>{cat='Vse';tab('pesmi');open('more')};
 $('res').onclick=()=>{if(WS.busy||WK.busy)return;$('vs').textContent='';tipReset();page();open('songp')};
@@ -191,6 +191,37 @@ $('gm').onchange=e=>{S.gmodel=e.target.value.trim()||DEF.gmodel;save()};$('auto'
 for(const i of['both','norep','snd'])$(i).onchange=e=>{S[i]=e.target.checked;if(i==='norep')S.bag=[];save()};
 $('exp').onclick=async()=>{const{on,ed,own,vid,keys}=S,t=JSON.stringify({kolo:1,on,ed,own,vid,keys});try{await navigator.clipboard.writeText(t);toast('Kopirano.')}catch{$('impt').value=t;$('impt').select();toast('Označeno, kopiraj ročno.')}};
 $('imp').onclick=()=>{try{const j=JSON.parse($('impt').value);if(j.kolo!==1||!Array.isArray(j.on))throw 0;const o={on:j.on.map(String),ed:j.ed||{},own:j.own||{},vid:j.vid||{},keys:Array.isArray(j.keys)?j.keys.filter(k=>k>=0&&k<24):null};S={...S,...o};sigS=sigK='';save();$('impt').value='';toast('Uvoženo.')}catch{toast('Podatki niso pravi. Kopiraj jih v celoti.')}};
+
+// ---------- Poslušaj: neprekinjeno predvajanje, všečki gredo na kolo ----------
+let L={q:[],i:-1,v:0,pl:null,ready:false,busy:false,fails:0};
+const lsong=()=>song(L.q[L.i]||''),LSET=()=>['Nove','Na kolesu',...new Set(songs().map(s=>s.c))];
+const lvids=s=>{const v=vids(s);return[...v.filter(x=>!x.o),...v.filter(x=>x.o)]};
+function lpool(){const on=new Set(S.on),f=S.lsrc;return(f==='Na kolesu'?onWheel():f==='Nove'?[...songs(),...Object.keys(S.sug).map(song)].filter(s=>s&&!on.has(s.id)):songs().filter(s=>s.c===f)).filter(s=>lvids(s).length)}
+function lfill(old){const have=new Set(L.q.slice(Math.max(0,L.i)));let P=lpool().filter(s=>!have.has(s.id)),N=P.filter(s=>!S.heard.includes(s.id));if(!N.length&&(old||S.lsrc!=='Nove'||!S.gkey)){const ids=new Set(P.map(s=>s.id));S.heard=S.heard.filter(i=>!ids.has(i));N=P}
+ const fresh=N.filter(s=>S.sug[s.id]);L.q.push(...mix(fresh),...mix(N.filter(s=>!S.sug[s.id])).slice(0,25));L.q=L.q.map(x=>x.id||x)}
+// Ko novih zmanjka, Gemini po všečkih predlaga podobne in zanje poišče izvedbe
+async function lmore(){if(L.busy||!S.gkey||S.lsrc!=='Nove'||!navigator.onLine||L.wait>Date.now())return;L.busy=true;let n=0;try{const liked=onWheel().slice(-40).map(s=>s.t+' ('+s.b+')').join('; '),no=[...songs(),...Object.values(S.sug)].map(s=>s.t).join('; ');
+  const r=json(await gemini(`Slovenski pianist, ki igra po posluhu, išče nove pesmi za svoj repertoar. Všeč so mu: ${liked||'znane spevne pesmi'}.\nPredlagaj 8 podobnih, res znanih in spevnih pesmi, ki dobro zvenijo na klavirju. Teh ne predlagaj: ${no}.\nVrni SAMO JSON seznam [{"title","by","cat","key"}]. cat: ena beseda, če se da ena od: ${[...new Set(songs().map(s=>s.c))].join(', ')}. ${KQ}`,true));
+  for(const x of(Array.isArray(r)?r:r.songs||[]).filter(x=>x?.title).slice(0,8)){if(same(String(x.title)))continue;const id='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);S.sug[id]={t:String(x.title),b:String(x.by||''),c:String(x.cat||'Moje'),k:kidx(x.key),ks:'z'};try{await better(song(id))}catch(e){delete S.sug[id];delete S.vid[id];throw e}if(lvids(song(id)).length){n++;if(S.lsrc==='Nove'){L.q.splice(L.i+1+n,0,id);if(L.waiting)lnext()}}else{delete S.sug[id];delete S.vid[id]}save()}}
+ catch(e){L.wait=Date.now()+6e5;if($('listen').classList.contains('on'))$('ls').textContent=e.message}L.busy=false;if(!n)L.wait=Date.now()+6e5;if(L.waiting)lnext();else lshow()}
+function lshow(){const s=lsong();$('lsrc').innerHTML=LSET().map(c=>`<button data-ls="${esc(c)}" aria-pressed="${c===S.lsrc}">${esc(c)}</button>`).join('');for(const b of['lprev','llike','lnext','lalt'])$(b).disabled=!s;$('lyt').hidden=$('lym').hidden=!s;
+ if(!s){$('lt').textContent='Tu ni posnetkov';$('lb').textContent=S.lsrc==='Na kolesu'?'Najprej kaj všečkaj ali označi.':S.gkey?'Počakaj trenutek.':'Za nove predloge vpiši Gemini ključ v Nastavitvah.';return}
+ const V=lvids(s),v=V[L.v]||V[0],o=okey(s).k;$('lt').textContent=s.t;$('lb').textContent=[s.b,o>=0?'original '+KEYS[o].full:'',v.c].filter(Boolean).join(' · ');$('llike').setAttribute('aria-pressed',S.on.includes(s.id));$('lalt').disabled=V.length<2;$('lprev').disabled=L.i<1;
+ $('lyt').href='https://www.youtube.com/watch_videos?video_ids='+[v.i,...L.q.slice(L.i+1,L.i+40).map(i=>lvids(song(i))[0]?.i).filter(Boolean)].join(',');$('lym').href='https://music.youtube.com/watch?v='+v.i}
+function lplay(){const s=lsong();lshow();if(!s)return;const V=lvids(s),v=V[L.v]||V[0];if(!v)return lnext();if(!S.heard.includes(s.id)){S.heard=[...S.heard,s.id].slice(-600);save()}if(L.ready)L.pl.loadVideoById(v.i)}
+function lnext(){L.v=0;if(L.i>=L.q.length-3){lfill();lmore()}if(L.i>=L.q.length-1&&!L.busy)lfill(true);if(L.i<L.q.length-1){L.waiting=false;L.i++;lplay()}else{L.waiting=L.busy;lshow();if(L.busy)$('ls').textContent='Gemini išče nove …'}}
+function lapi(){if(L.pl)return;const go=()=>{L.pl=new YT.Player('lpi',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,autoplay:1,origin:location.origin},events:{onReady(){L.ready=true;if($('listen').classList.contains('on'))lplay()},
+  onStateChange(e){if(e.data===1)L.fails=0;if(e.data===0)lnext()},
+  // Posnetek ne dela ali ne dovoli vgradnje: poskusi drugo izvedbo, nato naslednjo pesem
+  onError(){const s=lsong();if(++L.fails>8){$('ls').textContent='YouTube posnetkov trenutno ne predvaja. Odpri jih v YouTubu.';return}if(s&&L.v<lvids(s).length-1){L.v++;lplay()}else lnext()}}})};
+ if(window.YT?.Player)return go();window.onYouTubeIframeAPIReady=go;const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';t.onerror=()=>{t.remove();$('ls').textContent='Ni povezave do YouTuba.'};document.head.append(t)}
+function lstart(){L.q=[];L.i=-1;L.v=0;L.fails=0;L.waiting=false;lnext()}
+function lstop(){L.waiting=false;if(L.ready)L.pl.pauseVideo()}
+$('lis').onclick=()=>{open('listen');$('ls').textContent='Kar všečkaš, gre na kolo.';lapi();if(!LSET().includes(S.lsrc))S.lsrc='Nove';if(lsong()){lshow();if(L.ready)L.pl.playVideo()}else if(L.busy)L.waiting=true;else lstart()};
+$('lsrc').onclick=e=>{const b=e.target.closest('[data-ls]');if(b){S.lsrc=b.dataset.ls;save();lstart()}};
+$('lnext').onclick=()=>lnext();$('lprev').onclick=()=>{if(L.i>0){L.i--;L.v=0;lplay()}};
+$('lalt').onclick=()=>{L.v=(L.v+1)%lvids(lsong()).length;lplay()};
+$('llike').onclick=()=>{const s=lsong(),id=s.id,v=(lvids(s)[L.v]||lvids(s)[0]).i;if(S.on.includes(id)){S.on=S.on.filter(x=>x!==id);save();$('ls').textContent='Odstranjeno s kolesa.'}else{if(S.sug[id]){S.own[id]=S.sug[id];delete S.sug[id]}putOn(id);S.vid[id]={...S.vid[id],best:v};save();L.v=0;$('ls').textContent='Na kolesu, ta izvedba je označena kot najboljša.'}lshow()};
 
 wheels();history.replaceState({},'');
 setTimeout(auto,4000);setInterval(auto,18e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)auto()});
