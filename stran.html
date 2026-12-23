@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Kolo pesmi</title>
+<meta name="description" content="Potegni kolo, dobi pesem in tonaliteto ter zaigraj po posluhu.">
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://i.ytimg.com; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com https://www.googleapis.com https://www.youtube.com https://accounts.google.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-page="kolo">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-kolo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M12 3v6.6M12 14.4V21M3 12h6.6M14.4 12H21"/></symbol>
+<symbol id="i-slusaj" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-pesmi" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></symbol>
+<symbol id="i-vaja" viewBox="0 0 24 24"><path d="M3.5 5h17v14h-17zM9.2 13v6M14.8 13v6"/><path d="M7.7 5h3v8h-3zM13.3 5h3v8h-3z" fill="currentColor"/></symbol>
+<symbol id="i-gumbi" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
+<symbol id="i-samo" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+<symbol id="i-manj" viewBox="0 0 24 24"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></symbol>
+<symbol id="i-plosca" viewBox="0 0 24 24"><path d="M3.5 5h17v14h-17zM14 5v14"/></symbol>
+<symbol id="i-noc" viewBox="0 0 24 24"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7Z"/></symbol>
+<symbol id="i-srce" viewBox="0 0 24 24"><path d="M12 20S4 15 4 9a4 4 0 0 1 8-1.5A4 4 0 0 1 20 9c0 6-8 11-8 11Z"/></symbol>
+<symbol id="i-zvezda" viewBox="0 0 24 24"><path d="M12 4l2.5 5.2 5.7.7-4.2 3.9 1.1 5.7L12 16.7l-5.1 2.8L8 13.8 3.8 9.9l5.7-.7Z"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+<symbol id="i-kljukica" viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7"/></symbol>
+<symbol id="i-desno" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-levo" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-dol" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+<symbol id="i-igraj" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+<symbol id="i-ustavi" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor"/></symbol>
+<symbol id="i-naprej" viewBox="0 0 24 24"><path d="M6 6v12l9-6z" fill="currentColor"/><path d="M18 6v12"/></symbol>
+<symbol id="i-nazaj" viewBox="0 0 24 24"><path d="M18 6v12l-9-6z" fill="currentColor"/><path d="M6 6v12"/></symbol>
+<symbol id="i-mik" viewBox="0 0 24 24"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11.5a6 6 0 0 0 12 0M12 17.5V21"/></symbol>
+<symbol id="i-kos" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></symbol>
+<symbol id="i-uredi" viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z"/></symbol>
+<symbol id="i-isci" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/></symbol>
+<symbol id="i-ven" viewBox="0 0 24 24"><path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9"/></symbol>
+<symbol id="i-zanka" viewBox="0 0 24 24"><path d="M4 12a5 5 0 0 1 5-5h9M15 4l3 3-3 3M20 12a5 5 0 0 1-5 5H6M9 20l-3-3 3-3"/></symbol>
+<symbol id="i-osvezi" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 4v4.5h-4.5"/></symbol>
+<symbol id="i-val" viewBox="0 0 24 24"><path d="M3 12h2.5l2-6 4 13 3.5-10 2 3H21"/></symbol>
+<symbol id="i-snemaj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor"/></symbol>
+<symbol id="i-prenos" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
+<symbol id="i-nota" viewBox="0 0 24 24"><path d="M10 17.5V5l7 2.5"/><circle cx="7.5" cy="17.5" r="2.5"/></symbol>
+</defs></svg>
+
+<nav id="nav" aria-label="Glavni meni">
+ <button data-go="kolo" aria-current="page"><svg class="i"><use href="#i-kolo"/></svg><span>Kolo</span></button>
+ <button data-go="poslusaj"><svg class="i"><use href="#i-slusaj"/></svg><span>Poslušaj</span></button>
+ <button data-go="dodaj"><svg class="i"><use href="#i-plus"/></svg><span>Dodaj</span></button>
+ <button data-go="pesmi"><svg class="i"><use href="#i-pesmi"/></svg><span>Pesmi</span></button>
+ <button data-go="vaja"><svg class="i"><use href="#i-vaja"/></svg><span>Vaja</span></button>
+</nav>
+
+<main id="kolo">
+ <div id="stage">
+  <div class="wheel" id="w1" tabindex="0" role="button" aria-label="Kolo pesmi. Potegni ga ali pritisni preslednico."></div>
+  <div class="wheel" id="w2" tabindex="0" role="button" aria-label="Kolo tonalitet. Potegni ga ali pritisni preslednico."></div>
+  <div id="ptr" aria-hidden="true"><svg class="jez" id="pl" viewBox="-40 -24 80 48"><path d="M-21 0L-5-6.5H0V6.5H-5Z"/></svg><svg class="jez" id="pr" viewBox="-40 -24 80 48"><path d="M21 0L5-6.5H0V6.5H5Z"/></svg><svg class="vijak" viewBox="-40 -24 80 48"><defs><linearGradient id="jek" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9ebee"/><stop offset=".5" stop-color="#a5a9af"/><stop offset="1" stop-color="#6a6e74"/></linearGradient></defs><circle r="8.5"/><path class="zar" d="M-4.5-3L4.5 3"/></svg></div>
+ </div>
+ <div id="prazno" hidden><h1>Kolo je še prazno</h1><p>Izberi, kaj igraš. Vse lahko kasneje spremeniš.</p><div id="zacni"></div></div>
+ <div id="vrh"><button id="izbor" aria-haspopup="dialog"></button><span><button class="ic" id="plosca" aria-label="Pokaži ali skrij podatke o pesmi"><svg class="i"><use href="#i-plosca"/></svg></button><button class="ic" id="samo" aria-label="Samo kolo"><svg class="i"><use href="#i-samo"/></svg></button><button class="ic" data-go="nastavitve" aria-label="Nastavitve"><svg class="i"><use href="#i-gumbi"/></svg></button></span></div>
+ <button id="izid"><span id="iz-t"></span><span id="iz-k"></span><span id="iz-o"></span><svg class="i"><use href="#i-desno"/></svg></button>
+ <div id="cas" hidden><i></i></div>
+ <p class="sr" id="glas" aria-live="polite"></p>
+</main>
+
+<section class="pg" id="poslusaj" aria-label="Poslušaj"><div class="in sirok">
+ <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><h1 tabindex="-1">Poslušaj</h1><button class="sw" id="r-clip" role="switch">Izseki</button></div>
+ <div class="chips" id="r-st"></div>
+ <form id="r-own" class="row" hidden><input class="f" id="r-q" placeholder="npr. soul klasike ali filmske teme" aria-label="Kaj bi poslušal?" enterkeyhint="go"><button class="b w">Predvajaj</button></form>
+ <div id="r-grid">
+  <div id="r-main">
+   <div class="tv" id="r-tv"></div>
+   <div id="r-mini"><button id="m-like" aria-label="Všeč mi je, daj na kolo" aria-pressed="false"><svg class="i"><use href="#i-srce"/></svg></button><button id="m-next" aria-label="Naslednja"><svg class="i"><use href="#i-naprej"/></svg></button><button data-go="poslusaj" aria-label="Odpri Poslušaj"><svg class="i"><use href="#i-samo"/></svg></button><button id="m-off" aria-label="Ustavi glasbo"><svg class="i"><use href="#i-x"/></svg></button></div>
+   <h2 id="r-t"></h2><p class="m" id="r-b"></p>
+   <div id="r-deck">
+    <button id="r-no" aria-label="Ni zame"><svg class="i"><use href="#i-x"/></svg><span>Ni zame</span></button>
+    <button id="r-prev" aria-label="Prejšnja"><svg class="i"><use href="#i-nazaj"/></svg></button>
+    <button id="r-like" aria-label="Všeč mi je, daj na kolo" aria-pressed="false"><svg class="i"><use href="#i-srce"/></svg></button>
+    <button id="r-next" aria-label="Naslednja"><svg class="i"><use href="#i-naprej"/></svg></button>
+    <button id="r-alt" aria-label="Druga izvedba iste pesmi"><svg class="i"><use href="#i-osvezi"/></svg><span>Druga izvedba</span></button>
+   </div>
+   <p class="m" id="r-s" role="status"></p><div id="r-link" class="row" hidden style="justify-content:center"><button class="b">Poveži YouTube za nove izvedbe</button></div>
+   <div class="row" id="r-bgw"><button class="b" id="r-bg" aria-haspopup="dialog"><svg class="i"><use href="#i-noc"/></svg>V ozadju</button></div>
+  </div>
+  <div id="r-side"><div class="row sb"><h2>Naslednje</h2><button class="b" id="r-pi">Pianisti</button></div><div id="r-q-list"></div>
+  </div>
+ </div>
+</div></section>
+
+<section class="pg" id="dodaj" aria-label="Dodaj"><div class="in">
+ <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><h1 tabindex="-1">Dodaj</h1></div>
+ <form id="d-form"><textarea class="f big" id="d-q" rows="3" aria-label="Kaj naj dodam?" placeholder="Kaj naj dodam? Naslovi, želja ali YouTube povezava"></textarea>
+ <div class="row"><button type="button" class="b" id="d-mic"><svg class="i"><use href="#i-mik"/></svg><span>Povej</span></button><button class="b w grow" id="d-go">Dodaj na kolo</button></div></form>
+ <div class="chips" id="d-ideas"></div>
+ <p class="m" id="d-s" role="status"></p><button class="b" id="d-link" hidden style="margin-top:10px">Poveži YouTube</button><div id="d-list"></div>
+ <details id="d-man"><summary>Vpiši ročno</summary><form id="d-mf"><label>Naslov<input class="f" id="d-mt" required></label><label>Izvajalec<input class="f" id="d-mb"></label><label>Original<select class="f" id="d-mk"></select></label><label>YouTube povezava<input class="f" id="d-mu" inputmode="url"></label><button class="b w">Dodaj na kolo</button></form></details>
+</div></section>
+
+<section class="pg" id="pesmi" aria-label="Pesmi"><div class="in">
+ <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><h1 tabindex="-1">Pesmi</h1><button class="b" id="l-edit" aria-pressed="false">Uredi</button></div>
+ <div class="find"><svg class="i"><use href="#i-isci"/></svg><input class="f" id="l-q" type="search" placeholder="Išči po naslovu ali izvajalcu" aria-label="Išči pesem"></div>
+ <div class="chips" id="l-c"></div>
+ <div class="row sb"><span class="m" id="l-n"></span><button class="b" id="l-all"></button></div>
+ <div id="l-list"></div>
+ <div id="l-bar" hidden><span id="l-sel"></span><button class="b" data-bulk="u">Učim se</button><button class="b" data-bulk="z">Znam</button><button class="b bad" data-bulk="del">Odstrani</button></div>
+</div></section>
+
+<section class="pg" id="vaja" aria-label="Vaja"><div class="in">
+ <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><h1 tabindex="-1">Vaja</h1></div>
+ <div class="seg" id="v-tabs" role="tablist"><button role="tab" data-v="roka">Leva roka</button><button role="tab" data-v="sluh">Posluh</button><button role="tab" data-v="ton">Tonaliteta</button><button role="tab" data-v="posn">Posnetki</button><button role="tab" data-v="nap">Napredek</button></div>
+ <div id="v-roka"></div><div id="v-sluh" hidden></div><div id="v-ton" hidden></div><div id="v-posn" hidden></div><div id="v-nap" hidden></div>
+</div></section>
+
+<section class="pg" id="nastavitve" aria-label="Nastavitve"><div class="in">
+ <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><h1 tabindex="-1">Nastavitve</h1></div>
+ <div id="n-body"></div>
+</div></section>
+
+<section class="pg prazna" id="pesem" aria-label="Pesem"><div class="in"><div id="p-l">
+ <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><span class="grow"></span><button class="ic" id="p-on" aria-label="Na kolesu"><svg class="i"><use href="#i-kolo"/></svg></button><button class="ic" id="p-fav" aria-label="Priljubljena"><svg class="i"><use href="#i-srce"/></svg></button><button class="ic" id="p-edit" aria-label="Uredi pesem"><svg class="i"><use href="#i-uredi"/></svg></button></div>
+ <h1 id="p-t" tabindex="-1"></h1><p class="m" id="p-b"></p>
+ <div id="p-keys"></div><div id="p-doubt"></div></div><div id="p-r">
+ <div class="seg" id="p-tabs" role="tablist"><button role="tab" data-p="posn">Posnetki</button><button role="tab" data-p="akordi">Akordi</button><button role="tab" data-p="moje">Moje</button></div>
+ <div id="p-posn"></div><div id="p-akordi" hidden></div><div id="p-moje" hidden></div>
+</div></div></section>
+
+<div id="shade"></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" hidden></div>
+<div id="toast" role="status" hidden></div>
+<noscript><p style="padding:40px;color:#fff">Kolo pesmi potrebuje JavaScript.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -9,7 +9,7 @@ import { setKey } from './home.js';
 import { recorder, mic, recording, stopRec } from './recorder.js';
 import { Ear, chroma, SIZE } from './ear.js';
 import { hearing, hushEar } from './hearing.js';
-import { $, ic, hook, toast, go, plural } from './ui.js';
+import { $, ic, hook, toast, go, plural, alone } from './ui.js';
 
 const PROG = [['pop', 'I V vi IV', 'C G Am F'], ['stara', 'I vi IV V', 'C Am F G7'], ['jazz', 'ii V I vi', 'Dm7 G7 Cmaj7 Am7'], ['blues', '12-taktni blues', 'C7 F7 C7 C7 F7 F7 C7 C7 G7 F7 C7 G7'], ['kanon', 'Pachelbel', 'C G Am Em F C F G'], ['narodna', 'I IV V I', 'C F G7 C']];
 const PROGM = { pop: 'Am F C G', stara: 'Am F Dm E7', jazz: 'Bm7b5 E7 Am7 Am6', blues: 'Am7 Dm7 Am7 Am7 Dm7 Dm7 Am7 Am7 E7 Dm7 Am7 E7', kanon: 'Am E7 F C Dm Am Bm7b5 E7', narodna: 'Am Dm E7 Am' };
@@ -17,7 +17,7 @@ let tab = 'roka', kb = null;
 const band = new Band({ notes: m => kb?.show(m), bar: (b, i) => { for (const x of document.querySelectorAll('#v-pr .takt')) x.classList.toggle('on', +x.dataset.b === b); }, beat: b => { const D = $('v-db'); if (D) [...D.children].forEach((x, i) => x.classList.toggle('on', i === b)); }, stop: () => sync() });
 
 export function initPractice() {
-  hook('vaja', { enter(a) { if (a?.p) { dev({ pat: a.p }); tab = 'roka'; } else if (a?.tab) tab = a.tab; draw(); if (a?.p) start(); }, leave() { band.stop(); earOff(); stopRec(); hushEar(); } });
+  hook('vaja', { enter(a) { alone('vaja'); if (a?.p) { dev({ pat: a.p }); tab = 'roka'; } else if (a?.tab) tab = a.tab; draw(); if (a?.p) start(); }, leave() { band.stop(); earOff(); stopRec(); hushEar(); } });
   $('v-tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b && b.dataset.v !== tab) { band.stop(); earOff(); stopRec(); hushEar(); tab = b.dataset.v; draw(); } };
 }
 function draw() { for (const b of $('v-tabs').children) { const on = b.dataset.v === tab; b.setAttribute('aria-selected', on); $('v-' + b.dataset.v).hidden = !on; } ({ roka: hand, sluh: () => hearing($('v-sluh')), ton: ton, posn: () => recorder($('v-posn'), ''), nap: progress })[tab](); }

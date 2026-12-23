@@ -8,7 +8,7 @@ const str = { type: 'STRING' }, int = { type: 'INTEGER' }, yes = { type: 'BOOLEA
 const arr = items => ({ type: 'ARRAY', items }), obj = p => ({ type: 'OBJECT', properties: p, required: Object.keys(p), propertyOrdering: Object.keys(p) });
 const rows = r => (Array.isArray(r) ? r : r?.songs || r?.items || []).filter(x => x && typeof x === 'object');
 
-const WHO = 'Pomagaš slovenskemu pianistu, ki igra po posluhu in improvizira. Vzor mu je Dawson Hull (@hullnotes): močna leva roka, stride, polni akordi, znane melodije v vseh tonalitetah.';
+const WHO = 'Pomagaš slovenskemu pianistu, ki igra po posluhu in improvizira. Vzor mu je Dawson Hull (@hullnotes): močna leva roka, stride, polni akordi, znane melodije v vseh tonalitetah. Kar mu pišeš, naj bo v naravni slovenščini, spodobno in v drugi osebi ednine (tikaj ga).';
 const TASTE = 'Dobra izvedba je živ pianist, ki pesem igra po svoje: improvizacija, bogata leva roka, stride, ragtime, boogie, jazz, gospel ali velika balada, z energijo in vau učinkom. Slabe so vadnice, Synthesia, karaoke, poenostavljene in otroške izvedbe, uspavanke in glasba za ozadje.';
 const BANG = 'Hoče BENGERJE: komade, ki jih vsi prepoznajo v prvih treh sekundah, z močnim refrenom ali rifom, ob katerih ljudje v sobi dvignejo glavo in zapojejo zraven, in ki na klavirju z močno levo roko zvenijo hudo. Brez dolgočasnih, povprečnih in manj znanih pesmi. Balada samo, če je legendarna in ima velik vrhunec.';
 const KEYQ = 'key: izvirna tonaliteta najbolj znanega posnetka v angleškem zapisu, npr. "Ab major" ali "F# minor". Če nisi prepričan, "".';
@@ -92,7 +92,7 @@ export async function listen(v, s) {
   const from = v.d && v.d < 80 ? 0 : 20, to = v.d ? Math.min(v.d, from + 70) : from + 70;
   const r = await ask({
     parts: [{ fileData: { fileUri: 'https://www.youtube.com/watch?v=' + v.i }, videoMetadata: { startOffset: from + 's', endOffset: Math.floor(to) + 's' } }], config: { mediaResolution: 'MEDIA_RESOLUTION_LOW' }, wait: 120000,
-    text: `To je odsek klavirske izvedbe "${v.t}"${s ? ` (pesem ${s.t})` : ''}. Pianist, ki igra po posluhu, se hoče naučiti, kako tukaj dela leva roka. Opiši samo, kar res slišiš in vidiš. Če ne slišiš klavirja, to povej v left.\nstyle: slog v 2 do 4 slovenskih besedah. pattern: najbližji vzorec: ${PATTERNS.map(p => p.id).join(', ')} ali drugo. left: v dveh ali treh kratkih slovenskih stavkih, kaj igra leva roka (kje je bas, kje akordi, razpon, ritem). right: en stavek o desni roki. practice: en stavek, kako to vaditi po korakih. energy: 1 do 5.`,
+    text: `${WHO}\nTo je odsek klavirske izvedbe "${v.t}"${s ? ` (pesem ${s.t})` : ''}. Pianist, ki igra po posluhu, se hoče naučiti, kako tukaj dela leva roka. Opiši samo, kar res slišiš in vidiš. Če ne slišiš klavirja, to povej v left.\nstyle: slog v 2 do 4 slovenskih besedah. pattern: najbližji vzorec: ${PATTERNS.map(p => p.id).join(', ')} ali drugo. left: v dveh ali treh kratkih slovenskih stavkih, kaj igra leva roka (kje je bas, kje akordi, razpon, ritem). right: en stavek o desni roki. practice: en stavek, kako to vaditi po korakih. energy: 1 do 5.`,
     schema: obj({ style: str, pattern: str, left: str, right: str, practice: str, energy: int }),
   });
   if (!r?.left) throw new Error('Gemini te izvedbe ni mogel poslušati.');

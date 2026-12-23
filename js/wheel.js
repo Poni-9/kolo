@@ -3,25 +3,34 @@ import { mod } from './theory.js';
 
 const TAU = Math.PI * 2, RAD = Math.PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const EASE = 'cubic-bezier(.333333,1,.666667,1)'; // natanko 1 − (1 − x)³, zato se računani in vidni kot ujemata
+const BACK = 620, turn = a => `rotate(${+a.toFixed(3)}deg)`;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-// Ena zanka za vsa kolesa
-const live = new Set();
-let raf = 0;
-const frame = t => { for (const w of live) if (!w.step(t)) live.delete(w); raf = live.size ? requestAnimationFrame(frame) : 0; };
-const run = w => { live.add(w); raf ||= requestAnimationFrame(frame); };
+// Žebljiček se nariše enkrat in nato samo odtisne
+const pegs = new Map();
+function peg(p, D) {
+  const k = p.toFixed(2) + '/' + D.toFixed(2); if (pegs.has(k)) return pegs.get(k);
+  const c = document.createElement('canvas'), s = Math.ceil((2 * p + 2) * D), g = c.getContext('2d'), m = p + 1; c.width = c.height = s; g.scale(s / (2 * p + 2), s / (2 * p + 2));
+  const q = g.createRadialGradient(m - p * 0.4, m - p * 0.4, 0, m, m, p); q.addColorStop(0, '#fff'); q.addColorStop(0.5, '#b7babf'); q.addColorStop(1, '#54575c'); g.fillStyle = q; g.beginPath(); g.arc(m, m, p, 0, TAU); g.fill();
+  pegs.set(k, c); return c;
+}
 
 export class Wheel {
-  // o: side (0 kazalec desno, 1 levo), hub, look, onStart, onSpin(v), onPick(i), onTap(i), onTick(hitrost), onFlap(kot)
+  // o: side (0 kazalec desno, 1 levo), hub, look, tip (jeziček kazalca), onStart, onSpin(v), onPick(i), onTap(i), onTick(hitrost), onTicks([[ms, hitrost]], začetek) → preklic
+  // Pot kolesa, nihanje jezička in vsi tiki se izračunajo ob izpustu. Naprej ju vrti grafični del naprave,
+  // tike pa odda zvočna kartica, zato vrtenje ne zastane, tudi če ima program medtem drugo delo.
   constructor(el, o) {
-    Object.assign(this, { side: 0, hub: 0.2, items: [], rot: 0, baked: 0, mode: 'rest', R: 0, flap: 0, fv: 0, at: 0, cell: 0, dir: 1, last: 0 }, o);
+    Object.assign(this, { side: 0, hub: 0.2, items: [], rot: 0, baked: 0, mode: 'rest', R: 0, flap: 0, fv: 0, push: 0, at: 0, cell: 0, dir: 1 }, o);
     this.el = el;
     el.innerHTML = '<div class="disc"><canvas></canvas><canvas class="hi"></canvas></div><i class="gloss"></i><i class="cap"></i>';
     this.disc = el.firstChild; [this.cv, this.hi] = this.disc.children;
     this.bind();
   }
   get w() { return 360 / (this.items.length || 1); }
-  get spinning() { return this.mode === 'spin' || this.mode === 'back'; }
+  get spinning() { return this.mode === 'spin'; }
+  get rot() { return this.anim ? this.angle(performance.now() - this.t0) : this.r; }
+  set rot(a) { this.r = a; }
   get zero() { return this.side ? 180 : 0; }
   under() { return mod(Math.round(-this.rot / this.w), this.items.length || 1); }
 
@@ -33,18 +42,19 @@ export class Wheel {
     for (const e of [this.el, this.cv]) { e.style.width = e.style.height = S + 'px'; }
     this.cv.width = this.cv.height = Math.round(S * D);
     this.el.style.setProperty('--hub', 2 * R * this.hub + 'px');
+    if (!this.shownOnce) return; // prvič nariše set(), ko so polja znana
     this.draw(); if (this.mode === 'rest') this.light(this.at, true);
   }
   set(items, i = 0) {
-    this.stop(); this.items = items; this.fit = new Map(); this.at = clamp(i, 0, Math.max(0, items.length - 1)); this.rot = -this.at * this.w; this.cell = this.cellAt();
+    this.shownOnce = true; this.stop(); this.items = items; this.fit = new Map(); this.at = clamp(i, 0, Math.max(0, items.length - 1)); this.rot = -this.at * this.w; this.cell = this.cellAt();
     this.draw(); this.light(this.at, true);
   }
 
   // ---------- Risanje ----------
   draw() {
     if (!this.R) return;
-    const { R, D, items, look } = this, n = items.length, g = this.cv.getContext('2d'), w = TAU / (n || 1), rim = clamp(R * 0.046, 9, 22), ri = R - rim, hub = R * this.hub, z = (this.zero + this.rot) * RAD;
-    this.baked = this.rot; this.pose();
+    const { R, D, items, look } = this, n = items.length, g = this.cv.getContext('2d'), w = TAU / (n || 1), rim = clamp(R * 0.046, 9, 22), ri = R - rim, hub = R * this.hub, z = (this.zero + (this.anim ? this.baked : this.rot)) * RAD;
+    if (!this.anim) { this.baked = this.rot; this.pose(); } // med vrtenjem se zamenja le slika, ne pa njena lega
     g.setTransform(D, 0, 0, D, R * D, R * D); g.clearRect(-R, -R, 2 * R, 2 * R);
     const wedge = (r, a, b) => { g.beginPath(); if (n < 2) g.arc(0, 0, r, 0, TAU); else { g.moveTo(0, 0); g.arc(0, 0, r, a, b); g.closePath(); } };
     if (!n) { wedge(ri, 0, TAU); g.fillStyle = '#121314'; g.fill(); }
@@ -58,11 +68,8 @@ export class Wheel {
     g.lineWidth = 1; g.strokeStyle = '#43464b'; g.beginPath(); g.arc(0, 0, R - 0.6, 0, TAU); g.stroke();
     g.strokeStyle = '#2a2c2f'; g.beginPath(); g.arc(0, 0, ri, 0, TAU); g.stroke();
     // Uglaševalni žebljički na mejah polj
-    const p = clamp(rim * 0.2, 2, 4.5);
-    if (n > 1) for (let i = 0; i < n; i++) {
-      const a = z + (i + 0.5) * w, x = (R - rim / 2) * Math.cos(a), y = (R - rim / 2) * Math.sin(a), q = g.createRadialGradient(x - p * 0.4, y - p * 0.4, 0, x, y, p);
-      q.addColorStop(0, '#fff'); q.addColorStop(0.5, '#b7babf'); q.addColorStop(1, '#54575c'); g.fillStyle = q; g.beginPath(); g.arc(x, y, p, 0, TAU); g.fill();
-    }
+    const p = clamp(rim * 0.2, 2, 4.5), P = n > 1 && peg(p, D);
+    if (P) for (let i = 0; i < n; i++) { const a = z + (i + 0.5) * w; g.drawImage(P, (R - rim / 2) * Math.cos(a) - p - 1, (R - rim / 2) * Math.sin(a) - p - 1, 2 * p + 2, 2 * p + 2); }
   }
   box(ri, w, hub) { return { ri, hub, w, h: Math.min(ri * w, ri) }; }
   // Osvetli izžrebano polje
@@ -83,46 +90,65 @@ export class Wheel {
     hi.offsetWidth; hi.style.transition = ''; hi.style.opacity = 1;
   }
   dim() { this.hi.style.opacity = 0; }
-  pose() { this.disc.style.transform = `rotate(${this.rot - this.baked}deg)`; }
+  pose() { this.disc.style.transform = turn(this.rot - this.baked); }
 
   // ---------- Gibanje ----------
-  cellAt() { return Math.floor(this.rot / this.w + 0.5); }
-  move(r, dt = 16) {
-    const v = (r - this.rot) / Math.max(4, dt); // °/ms
-    this.rot = r; this.pose();
-    if (this.items.length < 2) return;
-    const c = this.cellAt();
-    if (c !== this.cell) { this.dir = Math.sign(c - this.cell); this.cell = c; this.onTick?.(Math.abs(v)); }
-    // Žebljiček potiska jeziček kazalca, dokler ne zdrsne mimo
-    const p = mod(r / this.w + 0.5, 1), e = this.edge(), fast = Math.abs(v) * dt > this.w * 0.6;
-    this.push = fast ? this.dir * (0.6 + Math.random() * 0.4) : this.dir > 0 && p < e ? p / e : this.dir < 0 && p > 1 - e ? -(1 - p) / e : 0;
-  }
+  cellAt(r = this.rot) { return Math.floor(r / this.w + 0.5); }
   edge() { return Math.min(0.34, 13 / (this.R * this.w * RAD)); }
-  tongue(dt) {
-    if (this.push) { this.flap = this.push; this.fv = 0; }
-    else { const s = Math.min(dt, 34) / 1000; this.fv += (-this.flap * 1500 - this.fv * 34) * s; this.flap += this.fv * s; if (Math.abs(this.flap) < 0.01 && Math.abs(this.fv) < 0.3) this.flap = this.fv = 0; }
-    if (this.flap !== this.shown) { this.shown = this.flap; this.onFlap?.(-24 * this.flap); }
-    return this.flap !== 0;
+  // Premik za en korak: javi prestop v drugo polje in koliko žebljiček potiska jeziček, dokler ne zdrsne mimo
+  pass(r, d) {
+    if (this.items.length < 2) return false;
+    const c = this.cellAt(r), hit = c !== this.cell; if (hit) { this.dir = Math.sign(c - this.cell); this.cell = c; }
+    const p = mod(r / this.w + 0.5, 1), e = this.edge();
+    this.push = Math.abs(d) > this.w * 0.6 ? this.dir * (0.6 + Math.random() * 0.4) : this.dir > 0 && p < e ? p / e : this.dir < 0 && p > 1 - e ? -(1 - p) / e : 0;
+    return hit;
   }
-  stop() { this.mode = 'rest'; this.done = null; this.swap = null; this.push = 0; }
-  step(t) {
-    const dt = clamp(t - this.last, 1, 60); this.last = t;
-    const { mode } = this;
-    if (mode === 'spin' || mode === 'glide') {
-      const x = clamp((t - this.t0) / this.T, 0, 1);
-      this.move(this.a + (this.b - this.a) * (1 - (1 - x) ** 3), dt);
-      if (this.swap && x > 0.05) { this.swap(); this.swap = null; }
-      if (x >= 1) { if (this.c != null) { this.mode = 'back'; this.t0 = t; this.a = this.rot; } else this.rest(); }
-    } else if (mode === 'back') {
-      // Žebljička ni bilo mogoče preskočiti: kolo se odbije nazaj in zaniha
-      const s = (t - this.t0) / 1000;
-      this.move(this.c + (this.a - this.c) * Math.exp(-6.5 * s) * Math.cos(10 * s), dt);
-      if (s > 0.62) { this.rot = this.c; this.c = null; this.rest(); }
-    } else if (mode === 'rest') this.push = 0;
-    const f = this.tongue(dt);
-    return f || this.mode !== 'rest';
+  tongue(ms) {
+    if (this.push) { this.flap = this.push; this.fv = 0; return; }
+    const s = ms / 1000; this.fv += (-this.flap * 1500 - this.fv * 34) * s; this.flap += this.fv * s; if (Math.abs(this.flap) < 0.01 && Math.abs(this.fv) < 0.3) this.flap = this.fv = 0;
   }
-  rest() { const d = this.done; this.stop(); this.at = this.under(); this.cell = this.cellAt(); this.draw(); this.light(this.at); d?.(this.at); }
+  // Med vlečenjem jeziček spremlja prst
+  follow() {
+    if (this.raf) return; let last = performance.now();
+    const f = t => { this.tongue(clamp(t - last, 1, 34)); last = t; this.tip.style.transform = turn(-24 * this.flap); this.raf = this.mode === 'drag' || this.flap ? requestAnimationFrame(f) : 0; };
+    this.raf = requestAnimationFrame(f);
+  }
+  // Kot t milisekund po izpustu: zaviranje, nato odboj nazaj, če žebljička ni bilo mogoče preskočiti
+  angle(t) {
+    if (t < this.T) return this.a + (this.b - this.a) * (1 - (1 - Math.max(0, t) / this.T) ** 3);
+    if (this.c == null) return this.b;
+    const s = t - this.T; return s >= BACK ? this.c : this.c + (this.b - this.c) * Math.exp(-0.0065 * s) * Math.cos(0.01 * s);
+  }
+  ride(mode, to, T, done) {
+    const from = this.r, all = T + (this.c == null ? 0 : BACK), F = [{ transform: turn(from - this.baked), easing: EASE, offset: 0 }, { transform: turn(to - this.baked), offset: T / all }], tips = [], L = [], step = 1000 / 60; let odd = false;
+    Object.assign(this, { mode, a: from, b: to, T, done, t0: performance.now() });
+    for (let t = T + 20; t < all + 1; t += 20) F.push({ transform: turn(this.angle(t) - this.baked), offset: Math.min(1, t / all) });
+    // Jeziček in tiki: isti račun kot med vlečenjem, le da se odvije vnaprej
+    cancelAnimationFrame(this.raf); this.raf = 0; tips.push([0, this.flap]);
+    for (let t = step, was = from; t < all || this.flap; t += step) {
+      const r = this.angle(t), c = this.cell; if (t >= all) this.push = 0;
+      else if (this.pass(r, r - was)) L.push([t - step * clamp((r - (Math.max(c, this.cell) - 0.5) * this.w) / (r - was), 0, 1), Math.abs(r - was) / step]);
+      const fast = Math.abs(r - was) > this.w * 0.6 && (odd = !odd); was = r; this.tongue(step); if (fast) continue; // pri veliki hitrosti zadošča vsaka druga lega
+      const n = tips.length; if (n > 1 && tips[n - 1][1] === this.flap && tips[n - 2][1] === this.flap) tips[n - 1][0] = t; else tips.push([t, this.flap]);
+    }
+    const end = Math.max(all, tips[tips.length - 1][0]); this.tips = tips; this.push = 0;
+    this.anim = this.disc.animate(F, { duration: all, fill: 'forwards' }); this.wave = this.tip.animate(tips.map(([t, f]) => ({ transform: `rotate(${Math.round(-240 * f) / 10}deg)`, offset: t / end })), end);
+    this.tip.style.transform = ''; this.anim.startTime = this.wave.startTime = this.t0; this.anim.onfinish = () => this.rest(); this.mute = this.onTicks?.(L, this.t0);
+  }
+  // Ustavi na mestu, kjer kolo ta hip je (prijem med vrtenjem)
+  stop() {
+    clearTimeout(this.later); this.done = null;
+    if (this.anim) {
+      const t = performance.now() - this.t0, i = this.tips.findIndex(x => x[0] > t), [p, q] = i > 0 ? [this.tips[i - 1], this.tips[i]] : [[0, 0], [1, 0]];
+      this.r = this.angle(t); this.cell = this.cellAt(this.r); this.flap = p[1] + (q[1] - p[1]) * clamp((t - p[0]) / (q[0] - p[0]), 0, 1); this.fv = 0; this.free(); this.pose(); this.mute?.();
+    }
+    this.wave?.cancel(); this.wave = null; this.mode = 'rest';
+  }
+  free() { const A = this.anim; this.anim = null; A.onfinish = null; A.cancel(); }
+  rest() {
+    const d = this.done; clearTimeout(this.later); if (this.anim) { this.free(); this.flap = this.fv = 0; }
+    this.r = this.c ?? this.b; this.c = this.done = null; this.mode = 'rest'; this.at = this.under(); this.cell = this.cellAt(); this.draw(); this.light(this.at); d?.(this.at);
+  }
 
   // Zavrti do polja i. Začetna hitrost je hitrost prsta (°/ms), zato preide iz potega brez skoka.
   spin(i, v, done, swap) {
@@ -134,17 +160,15 @@ export class Wheel {
     const k = Math.max(Math.round((q0 + s * T / 3 - goal) / 360), Math.ceil((q0 + 300 - goal) / 360)), end = goal + k * 360;
     this.stop(); this.dim();
     this.c = tense ? (centre + k * 360 + w * (0.44 - Math.random() * 0.12)) * d : null;
-    if (calm()) { this.rot = this.c ?? end * d; this.c = null; swap?.(); this.done = done; this.rest(); return; }
-    this.mode = 'spin'; this.a = this.rot; this.b = end * d; this.T = 3 * (end - q0) / s; this.t0 = this.last = performance.now(); this.done = done; this.swap = swap; this.dir = d;
-    run(this);
+    if (calm()) { this.b = end * d; swap?.(); this.done = done; this.rest(); return; }
+    this.ride('spin', end * d, 3 * (end - q0) / s, done); if (swap) this.later = setTimeout(swap, this.T * 0.05);
   }
   glide(i, done) {
-    const w = this.w, to = this.rot + mod(-i * w - this.rot + 180, 360) - 180;
-    this.stop(); this.c = null; this.done = done;
-    if (calm() || Math.abs(to - this.rot) < 0.05) { this.rot = to; this.rest(); return; }
+    this.stop(); this.c = null;
+    const to = this.r + mod(-i * this.w - this.r + 180, 360) - 180, far = Math.abs(to - this.r);
+    if (calm() || far < 0.05) { this.b = to; this.done = done; this.rest(); return; }
     if (this.under() !== i) this.dim();
-    this.mode = 'glide'; this.a = this.rot; this.b = to; this.T = clamp(Math.abs(to - this.rot) * 9, 220, 700); this.t0 = this.last = performance.now(); this.dir = Math.sign(to - this.rot);
-    run(this);
+    this.ride('glide', to, clamp(far * 9, 220, 700), done);
   }
 
   // ---------- Prst, miška, tipke ----------
@@ -154,7 +178,7 @@ export class Wheel {
     el.addEventListener('pointerdown', e => {
       if (D || e.button || !this.items.length) return;
       const p = pos(e); if (p.r > this.R + 4) return;
-      const was = this.spinning; this.onStart?.(); this.stop(); this.c = null; this.mode = 'drag'; this.last = performance.now(); run(this);
+      const was = this.spinning; this.onStart?.(); this.stop(); this.c = null; this.mode = 'drag'; this.follow();
       try { el.setPointerCapture(e.pointerId); } catch {}
       D = { id: e.pointerId, a: p.a, a0: p.a, r: p.r, sum: 0, t0: e.timeStamp, was, q: [[e.timeStamp, 0]] }; el.classList.add('held');
     });
@@ -163,13 +187,13 @@ export class Wheel {
       const p = pos(e); if (p.r < Math.min(24, this.R * 0.12)) { D.a = p.a; return; }
       const d = mod(p.a - D.a + 180, 360) - 180; if (!d) return;
       D.a = p.a; D.sum += d; D.q.push([e.timeStamp, D.sum]); while (D.q.length > 2 && e.timeStamp - D.q[0][0] > 90) D.q.shift();
-      if (Math.abs(D.sum) * RAD * this.R > 5) { if (!D.moved) { D.moved = true; this.dim(); } this.move(this.rot + d, 16); }
+      if (Math.abs(D.sum) * RAD * this.R > 5) { if (!D.moved) { D.moved = true; this.dim(); } this.r += d; this.pose(); if (this.pass(this.r, d)) this.onTick?.(Math.abs(d) / 16); }
     });
     const up = e => {
       if (!D || e.pointerId !== D.id) return;
       const { q, sum, moved, a0, was, t0 } = D, l = q[q.length - 1]; D = null; el.classList.remove('held');
       const v = e.timeStamp - l[0] > 80 ? 0 : (l[1] - q[0][1]) / Math.max(8, l[0] - q[0][0]), px = Math.abs(v) * RAD * this.R;
-      this.mode = 'rest';
+      this.mode = 'rest'; this.push = 0;
       if (e.type !== 'pointercancel' && moved && px > 0.3 && Math.abs(v) > 0.05 && Math.abs(sum) * RAD * this.R > 14) { this.onSpin?.(this.boost(v)); return; }
       // Dotik polja ga izbere, dotik izžrebanega ga odpre
       const tap = !moved && !was && e.type === 'pointerup' && e.timeStamp - t0 < 500, i = tap ? mod(Math.round((a0 - this.zero - this.rot) / this.w), this.items.length) : this.under();
@@ -198,7 +222,7 @@ export const songLook = {
     let f = wheel.fit.get(s.id);
     if (!f) {
       let size = clamp(h * 0.37, 13, 30), t = s.t.replace(/\s*\(.*?\)/g, '') || s.t; const min = Math.max(11.5, size * 0.66), font = x => { g.font = `600 ${x}px "Kolo Ozka",sans-serif`; };
-      font(size); while (g.measureText(t).width > room && size > min) font(size -= 0.5);
+      font(size); const wide = g.measureText(t).width; if (wide > room) font(size = Math.max(min, Math.floor(size * room / wide * 2) / 2)); // širina raste z velikostjo, zato zadošča eno merjenje
       if (g.measureText(t).width > room) { while (t.length > 4 && g.measureText(t + '…').width > room) t = t.slice(0, -1); t = t.trimEnd() + '…'; }
       wheel.fit.set(s.id, f = { size, t });
     }
@@ -212,6 +236,6 @@ export const keyLook = color => ({
     const f = clamp(h * 0.52, 13, 46), x = -(ri - Math.max(11, ri * 0.062));
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = on || !k.mol ? INK : '#eae7df';
     g.font = `700 ${f}px "Kolo Siroka",sans-serif`; g.fillText(k.n, x, 1);
-    const w = g.measureText(k.n).width; g.font = `500 ${f * 0.48}px Kolo,sans-serif`; g.globalAlpha = 0.72; g.fillText(k.mode, x + w + f * 0.18, f * 0.13); g.globalAlpha = 1;
+    const w = g.measureText(k.n).width; g.font = `600 ${f * 0.5}px "Kolo Ozka",sans-serif`; g.globalAlpha = 0.72; g.fillText(k.mode, x + w + f * 0.18, f * 0.13); g.globalAlpha = 1;
   },
 });

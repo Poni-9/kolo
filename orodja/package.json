@@ -1,0 +1,1 @@
+{ "private": true, "type": "module", "description": "Orodje za objavo Kola pesmi", "scripts": { "zlozi": "node zlozi.mjs" }, "devDependencies": { "esbuild": "^0.28.2" } }

@@ -3,18 +3,18 @@ import { S, dev, setup, song, mine, wheel, cats, esc, mix, pick, fits, onChange,
 import { KEYS, ORDER, color, shift, voicing, mod } from './theory.js';
 import { Wheel, songLook, keyLook } from './wheel.js';
 import { PATTERNS, pattern } from './patterns.js';
-import { unlock, tick, chord, piano } from './sound.js';
-import { $, ic, press, page, go, sheet, toast, hook, solo, shape, is, docked, plural } from './ui.js';
+import { unlock, tick, ticks, chord, piano } from './sound.js';
+import { $, ic, press, page, go, sheet, toast, hook, solo, shape, is, docked, plural, alone } from './ui.js';
 
 const seen = new Set(); export const onLand = f => seen.add(f); // stran pesmi se osveži ob izidu
 const keys = () => { const L = ORDER.filter(k => !S.set.keys || S.set.keys.includes(k.i)); return L.length ? L : ORDER; };
 const idle = () => !W1.spinning && !W2.spinning;
 let max = 32, sigA = '', sigB = '', last = null;
 
-const W1 = new Wheel($('w1'), { hub: 0.2, look: songLook, onStart: start, onSpin: v => spinSong(v), onPick: i => landSong(W1.items[i].id, true), onTap: () => go('pesem', S.dev.cs), onTick: v => tick(v), onFlap: a => $('pl').setAttribute('transform', `rotate(${a.toFixed(1)})`) });
-const W2 = new Wheel($('w2'), { side: 1, hub: 0.4, look: keyLook(i => color(i)), onStart: start, onSpin: v => spinKey(v), onPick: i => landKey(W2.items[i].i, true), onTap: () => play(), onTick: v => tick(v, 0.76), onFlap: a => $('pr').setAttribute('transform', `rotate(${a.toFixed(1)})`) });
+const W1 = new Wheel($('w1'), { tip: $('pl'), hub: 0.2, look: songLook, onStart: start, onSpin: v => spinSong(v), onPick: i => landSong(W1.items[i].id, true), onTap: () => go('pesem', S.dev.cs), onTick: v => tick(v), onTicks: (L, t) => ticks(L, t) });
+const W2 = new Wheel($('w2'), { tip: $('pr'), side: 1, hub: 0.4, look: keyLook(i => color(i)), onStart: start, onSpin: v => spinKey(v), onPick: i => landKey(W2.items[i].i, true), onTap: () => play(), onTick: v => tick(v, 0.76), onTicks: (L, t) => ticks(L, t, 0.76) });
 
-function start() { unlock(); if (S.set.chord && S.set.snd) piano().catch(() => {}); settle(); autoReset(); $('stage').classList.remove('zmaga'); }
+function start() { unlock(); alone('kolo'); if (S.set.chord && S.set.snd) setTimeout(() => piano().catch(() => {}), 500); settle(); autoReset(); $('stage').classList.remove('zmaga'); }
 // Vreča: nič se ne ponovi, dokler ni bilo vse na vrsti
 function draw(P, bagName, id, now) {
   let bag = S.dev[bagName].filter(x => P.some(p => id(p) === x)), C = S.set.norep ? P.filter(p => !bag.includes(id(p))) : P;
@@ -25,7 +25,7 @@ function draw(P, bagName, id, now) {
 export function spinSong(v, alone) {
   const P = wheel(); if (!P.length) return;
   const [s, bag] = draw(P, 'bag', x => x.id, S.dev.cs); let i = W1.items.findIndex(x => x.id === s.id), swap = null;
-  if (P.length > max || i < 0) { const L = mix(P.filter(x => x.id !== s.id)).slice(0, W1.items.length - 1); i = Math.floor(Math.random() * (L.length + 1)); L.splice(i, 0, s); swap = () => { W1.items = L; W1.fit = new Map(); W1.draw(); }; }
+  if (P.length > max || i < 0) { const L = mix(P.filter(x => x.id !== s.id)).slice(0, W1.items.length - 1); i = Math.floor(Math.random() * (L.length + 1)); L.splice(i, 0, s); swap = () => { W1.items = L; W1.fit = new Map(); W1.draw(); rare(L); }; }
   $('izid').classList.add('vrti');
   W1.spin(i, v, () => { dev({ bag }); landSong(s.id); }, swap);
   if (S.set.both && !alone && !W2.spinning) spinKey(-v * (0.85 + Math.random() * 0.3), true);
@@ -66,7 +66,7 @@ export function build(force) {
     // Vrstni red je premešan, a stalen, da se kolo ob dodajanju ne prestavi celo
     let N = [...P].sort((x, y) => hash(x.id) - hash(y.id)); const cur = N.find(s => s.id === S.dev.cs);
     if (N.length > max) { N = N.filter(s => s !== cur).slice(0, max - 1); N.splice(Math.floor(max / 2), 0, cur); }
-    W1.set(N, Math.max(0, N.indexOf(cur)));
+    W1.set(N, Math.max(0, N.indexOf(cur))); rare(N);
   }
   if (b !== sigB && W2.mode === 'rest') { sigB = b; if (!L.some(k => k.i === S.dev.ck)) { const now = S.dev.ck; dev({ ck: L[0].i }); if (now !== L[0].i) document.documentElement.style.setProperty('--k', color(L[0].i)); } W2.set(L, L.findIndex(k => k.i === S.dev.ck)); }
   const f = S.set.f, M = mine().length, on = f.length && P.every(s => fits(s, f)) ? (f.length === 1 ? name(f[0]) : f.length + ' izbori') : 'Vse moje';
@@ -123,10 +123,16 @@ export function layout() {
   const p = Math.max(0.85, Math.min(1.7, R1 / 270)), P = $('ptr'); P.style.width = 80 * p + 'px'; P.style.height = 48 * p + 'px'; P.style.left = x1 + R1 + gap / 2 - 40 * p + 'px'; P.style.top = y - 24 * p + 'px';
   A.style.setProperty('--px', x1 + R1 + 'px'); A.style.setProperty('--py', y + 'px');
 }
-export function initHome() {
-  document.documentElement.style.setProperty('--k', color(S.dev.ck)); shape(); layout(); build(true);
+const OZKA = '600 9px "Kolo Ozka"', FONTS = [OZKA, '700 9px "Kolo Siroka"'];
+// Redki znaki (é, ü …) so v svoji datoteki, ki pride samo, kadar jih kakšen naslov rabi
+function rare(L) { const t = L.map(s => s.t).join(''); if (!document.fonts.check(OZKA, t)) document.fonts.load(OZKA, t).then(F => F.length && again()).catch(() => {}); }
+export async function initHome() {
+  document.documentElement.style.setProperty('--k', color(S.dev.ck)); shape();
+  // Pisavi prideta iz shrambe naprave, še preden steče program; samo čisto prvič kolesi raje pokaže takoj in napise zamenja, ko prispeta
+  let drawn = false;
+  if (!FONTS.every(f => document.fonts.check(f))) { const f = Promise.all(FONTS.map(f => document.fonts.load(f))).catch(() => {}); f.then(() => drawn && again()); await Promise.race([f, new Promise(ok => setTimeout(ok, 60))]); }
+  layout(); build(true); drawn = true;
   let t = 0; new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { layout(); build(); }); }).observe($('stage'));
-  document.fonts?.ready.then(() => { layout(); W1.fit = new Map(); W1.draw(); W1.light(W1.at, true); W2.draw(); W2.light(W2.at, true); });
   onChange(() => build()); autoReset();
   $('izid').onclick = () => { if (idle()) go('pesem', S.dev.cs); };
   $('izbor').onclick = wheelSheet; $('samo').onclick = () => solo(!document.body.classList.contains('solo'));
@@ -140,4 +146,5 @@ export function initHome() {
   });
   for (const t of ['pointerup', 'click', 'keydown']) addEventListener(t, unlock, { passive: true });
 }
+function again() { layout(); for (const w of [W1, W2]) { w.fit = new Map(); if (w.mode === 'rest') { w.draw(); w.light(w.at, true); } } }
 export const wheels = { W1, W2 };

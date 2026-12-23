@@ -3,7 +3,8 @@ import { S, dev, dirty, song, songs, mine, sugs, piano, vids, put, putOn, like, 
 import { KEYS } from './theory.js';
 import { $, ic, hook, page, toast, sheet, shut, go, time } from './ui.js';
 import { Tube } from './player.js';
-import { ready, moreSongs, fromPianists, findFor, news, pianists, follow, findPianist } from './finder.js';
+import { ready, moreSongs, fromPianists, findFor, news, pianists, follow, findPianist, fromVideos } from './finder.js';
+import { best } from './rank.js';
 import { canSearch, sync, playlist, prepare, signed, search } from './tube.js';
 import { identify } from './brain.js';
 import { connect, WHY } from './songpage.js';
@@ -19,7 +20,7 @@ const st = () => ST.find(x => x[0] === S.dev.st) || ST[0];
 const now = () => song(R.q[R.i]?.id), clipOn = () => (S.dev.clip ? { at: 0.3, s: 32 } : null);
 const say = t => { if ($('r-s')) $('r-s').textContent = t; };
 const tube = new Tube(document.createElement('div'), {
-  start() { R.fails = 0; clearTimeout(R.stall); if (note) say(note); note = ''; }, end: () => next(), clip: k => { const c = $('r-cut'); if (c) c.style.transform = `scaleX(${k})`; }, fail: m => say(m),
+  start() { R.fails = 0; clearTimeout(R.stall); say(note); note = ''; }, end: () => next(), clip: k => { const c = $('r-cut'); if (c) c.style.transform = `scaleX(${k})`; }, fail: m => say(m),
   error() { // posnetek je umaknjen ali ne dovoli vgradnje: druga izvedba, sicer naslednja pesem
     const s = now(); if (++R.fails > 7) { say('YouTube posnetkov trenutno ne predvaja. Poskusi čez nekaj časa.'); return; }
     const L = s ? piano(s) : [], k = L.findIndex(v => v.i === R.q[R.i].v); if (s && L[k + 1]) { R.q[R.i].v = L[k + 1].i; play(); } else next();
@@ -62,7 +63,7 @@ async function more() {
   R.busy = false; if (!got.length && code !== 'link') R.wait[t] = Date.now() + (code === 'net' ? 3e4 : 9e5); if (tag() !== t) return fill();
   const used = new Set(R.q.map(y => y.id)); R.q.push(...got.filter(y => !used.has(y.id) && !song(y.id)?.on)); if (R.hold) { R.hold = false; next(); } else { soon(); queue(); }
 }
-async function byWish(q) { const { best } = await import('./rank.js'), L = best(await search(q + ' piano cover', 50), null, 20); if (!L.length) return []; const { fromVideos } = await import('./finder.js'); return fromVideos(L, tag()); }
+async function byWish(q) { const L = best(await search(q + ' piano cover', 50), null, 20); return L.length ? fromVideos(L, tag()) : []; }
 // Naslednjima dvema poišče izvedbo vnaprej, da ni čakanja
 async function soon() { for (const x of R.q.slice(R.i + 1, R.i + 3)) if (!piano(song(x.id)).length) try { if (!(await ready(x.id))) { R.q = R.q.filter((y, j) => y !== x || j <= R.i); } } catch { break; } }
 
@@ -71,7 +72,7 @@ async function play() {
   const x = R.q[R.i], s = now(); if (!x || !s) return; const run = (R.run = {}); show(); queue();
   if (!piano(s).length) { say('Iščem izvedbo …'); let ok = false; try { ok = await ready(s.id); } catch (e) { note = e.message; } if (R.run !== run) return; if (!ok) return next(); }
   const L = piano(song(s.id)), v = L.find(y => y.i === x.v) || L[0]; x.v = v.i; show(); queue(); say(''); $('r-tv').classList.toggle('clip', !!S.dev.clip);
-  if (R.on) { tube.play(v.i, { clip: clipOn() }); clearTimeout(R.stall); R.stall = setTimeout(() => { if (R.on && tube.state < 1) say('Dotakni se posnetka, da se začne.'); }, 7000); }
+  if (R.on) { tube.play(v.i, { clip: clipOn() }); clearTimeout(R.stall); R.stall = setTimeout(() => { if (R.on && tube.state < 1 && tube.time() < 0.3) say('Dotakni se posnetka, da se začne.'); }, 7000); } // med oglasom čas teče, takrat ni treba storiti ničesar
   put(s.id, { h: Date.now(), ...(v.n ? { v: (song(s.id).v || []).map(y => (y.i === v.i ? { ...y, n: 0 } : y)) } : {}) }, true); soon();
 }
 export function next() {
@@ -92,18 +93,19 @@ function show(empty) {
     $('r-t').textContent = x[0] === 'nove' ? 'Novih izvedb še ni' : x[0] === 'moje' ? 'Na kolesu še ni posnetkov' : x[0] === 'lastna' && !S.dev.wish ? 'Kaj bi poslušal?' : 'Tu je zmanjkalo pesmi';
     $('r-b').textContent = x[0] === 'nove' ? 'Aplikacija vsak dan preveri, ali je za tvoje pesmi kaj boljšega. Kar najde, bo tukaj.' : x[0] === 'moje' ? 'Všečkaj kakšno pesem ali jo označi v Pesmih.' : x[0] === 'lastna' && !S.dev.wish ? 'Napiši slog, obdobje ali izvajalca.' : canSearch() ? 'Izberi drugo postajo ali poskusi čez nekaj minut.' : 'Za nove izvedbe poveži YouTube v Nastavitvah.'; return;
   }
-  $('r-t').textContent = s.t; $('r-b').innerHTML = `${esc(s.b)}${s.k >= 0 ? `${s.b ? ', original' : 'Original'} ${KEYS[s.k].full}` : ''}${v ? `<br>Igra ${esc(v.c.trim())}` : ''}${s.why ? `<br>${esc(s.why)}` : ''}`; $('r-like').setAttribute('aria-pressed', !!s.on); $('r-like').setAttribute('aria-label', s.on ? 'Na kolesu, umakni' : 'Všeč mi je, daj na kolo');
+  $('r-t').textContent = s.t; $('r-b').innerHTML = `${esc(s.b)}${s.k >= 0 ? `${s.b ? ', original' : 'Original'} ${KEYS[s.k].full}` : ''}${v ? `<br>Igra ${esc(v.c.trim())}` : ''}${s.why ? `<br>${esc(s.why)}` : ''}`; for (const b of ['r-like', 'm-like']) { $(b).setAttribute('aria-pressed', !!s.on); $(b).setAttribute('aria-label', s.on ? 'Na kolesu, umakni' : 'Všeč mi je, daj na kolo'); }
 }
 function queue() {
   const L = R.q.slice(R.i + 1, R.i + 8); $('r-q-list').innerHTML = L.map((x, i) => { const s = song(x.id), v = s && (piano(s).find(y => y.i === x.v) || piano(s)[0]); return s ? `<div class="li vi"><button class="t" data-j="${R.i + 1 + i}">${v ? `<img src="https://i.ytimg.com/vi/${v.i}/mqdefault.jpg" alt="" loading="lazy" width="116" height="65">` : '<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">'}<span><b>${esc(s.t)}</b><span class="m">${esc(v ? v.c.trim() : s.b)}${v?.d ? ', ' + time(v.d) : ''}</span></span></button></div>` : ''; }).join('') || '<p class="m" style="padding:10px 0">Vrsta je prazna.</p>';
 }
 function chips() { const N = news().length; $('r-st').innerHTML = ST.filter(x => x[0] !== 'nove' || N || S.dev.st === 'nove').map(x => `<button data-st="${x[0]}" aria-pressed="${x[0] === st()[0]}">${x[1]}${x[0] === 'nove' && N ? `<small>${N}</small>` : ''}</button>`).join(''); $('r-st').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
-const ytInfo = () => { $('r-ys').textContent = S.yt.last || ''; const p = playlist(); $('r-open').hidden = !p; if (p) $('r-open').href = p; };
 
 export function initRadio() {
   $('r-tv').append(tube.host); $('r-tv').insertAdjacentHTML('beforeend', '<div class="cut" id="r-cw" hidden><i id="r-cut" style="transform:scaleX(0)"></i></div>');
   const clip = () => { $('r-clip').setAttribute('aria-checked', !!S.dev.clip); $('r-cw').hidden = !S.dev.clip; };
-  hook('poslusaj', { enter() { R.on = true; chips(); clip(); ytInfo(); $('r-own').hidden = st()[0] !== 'lastna'; $('r-q').value = S.dev.wish || ''; prepare().catch(() => {}); if (now()) { show(); queue(); if (tube.id && tube.id === R.q[R.i].v) tube.resume(); else play(); } else restart(); }, leave() { R.on = false; tube.pause(); clearTimeout(R.stall); } });
+  hook('poslusaj', { enter() { small(false); R.on = true; chips(); clip(); $('r-own').hidden = st()[0] !== 'lastna'; $('r-q').value = S.dev.wish || ''; prepare().catch(() => {}); if (now()) { show(); queue(); if (tube.id && tube.id === R.q[R.i].v) { if (!tube.playing) tube.resume(); } else play(); } else restart(); }, leave(to) { if (tube.playing && to !== 'vaja') small(true); else off(); } });
+  document.addEventListener('tiho', e => { if (e.detail !== tube && mini()) off(); });
+  $('m-like').onclick = () => { const s = now(); $('r-like').click(); if (s) toast(song(s.id).on ? 'Na kolesu: ' + s.t : 'Umaknjeno s kolesa: ' + s.t); }; $('m-next').onclick = next; $('m-off').onclick = off; $('r-bg').onclick = background;
   $('r-st').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; dev({ st: b.dataset.st }); chips(); restart(); };
   $('r-own').onsubmit = e => { e.preventDefault(); const q = $('r-q').value.trim(); if (!q) return; if (!canSearch() && !S.dev.gkey) return connect('Za izbor po želji aplikacija išče po YouTubu.'); dev({ wish: q }); R.wait[tag()] = 0; $('r-q').blur(); restart(); };
   $('r-clip').onclick = () => { dev({ clip: S.dev.clip ? 0 : 1 }); clip(); if (S.dev.clip) { toast('Od vsake pesmi slišiš pol minute iz sredine.'); if (now() && tube.id) play(); } else tube.whole(); };
@@ -118,7 +120,20 @@ export function initRadio() {
     try { const n = await findFor(s.id, { ai: true }); if (now()?.id !== s.id) return; if (n) { x.v = piano(song(s.id)).find(v => !L.some(y => y.i === v.i))?.i || L[0].i; play(); } else say('Boljše izvedbe nisem našel.'); } catch (e) { e.code === 'link' ? connect('Druge izvedbe te pesmi poišče aplikacija na YouTubu.') : say(e.message); } $('r-alt').disabled = false;
   };
   $('r-no').onclick = no; $('r-pi').onclick = pianistSheet; $('r-link').onclick = () => connect('Potem ti predvaja vedno nove izvedbe pianistov in pesmi po tvojem okusu.', () => { show(!now()); fill(); });
-  $('r-sync').onclick = async () => { $('r-sync').disabled = true; await sync(t => { $('r-ys').textContent = t; }, { identify, refill: () => fromPianists() }); $('r-sync').disabled = false; ytInfo(); show(!now()); };
+}
+// ---------- Glasba naprej ----------
+// Drugje v aplikaciji: posnetek se skrči v kot in igra naprej, dokler ne začne igrati kaj drugega
+const mini = () => $('poslusaj').classList.contains('mini');
+function small(on) { $('poslusaj').classList.toggle('mini', on); document.body.classList.toggle('mali', on); }
+function off() { small(false); if (page() !== 'poslusaj') { R.on = false; $('poslusaj').inert = true; } tube.pause(); clearTimeout(R.stall); }
+// Pri zaklenjenem zaslonu sme predvajati samo YouTube sam, zato vrsta potuje na seznam v YouTube Music
+function background() {
+  const p = playlist(), tell = t => { const E = $('bg-s'); if (E) E.textContent = t; };
+  sheet('V ozadju', `<p>Pri zaklenjenem zaslonu in v drugih aplikacijah sme YouTubove posnetke predvajati samo YouTube. YouTube Music to dela, če imaš Premium.</p><p style="margin-top:10px">Tja ti pošljem pesmi, ki so tu na vrsti. Kar tam všečkaš, pride na kolo.</p><div class="row"><button class="b w" data-send>Pošlji vrsto</button><a class="b" id="bg-o" target="_blank" rel="noopener" ${p ? `href="${p}"` : 'hidden'}>Odpri v YouTube Music</a></div><p class="m" id="bg-s" role="status" style="margin-top:12px">${esc(S.yt.last || '')}</p>`, { async click(b) {
+    if (!b?.dataset || !('send' in b.dataset)) return; b.disabled = true;
+    const L = R.q.slice(Math.max(0, R.i), R.i + 17).map(x => { const s = song(x.id); return s && (piano(s).find(v => v.i === x.v) || piano(s)[0])?.i; }).filter(Boolean);
+    await sync(tell, { identify, refill: () => fromPianists(), queue: L }); show(!now()); b.disabled = false; const O = $('bg-o'), q = playlist(); if (O && q) { O.href = q; O.hidden = false; O.classList.add('w'); b.classList.remove('w'); }
+  } }); prepare().catch(() => {});
 }
 function no() {
   const s = now(), x = R.q[R.i]; if (!s) return; const v = piano(s).find(y => y.i === x.v) || piano(s)[0];

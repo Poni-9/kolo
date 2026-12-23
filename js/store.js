@@ -10,11 +10,14 @@ const DEV = { cs: null, ck: 0, cst: '', bag: [], kbag: [], gkey: '', gm: '', yke
 const fresh = () => ({ v: 2, s: {}, set: { ...SET }, log: [], bad: [], ps: [], yt: { pl: '', since: 0, done: [], last: '' }, dev: { ...DEV } });
 const whole = o => ({ ...fresh(), ...o, set: { ...SET, ...o.set }, dev: { ...DEV, ...o.dev }, yt: { ...fresh().yt, ...o.yt } });
 
-export const base = new Map(LIB.map((s, n) => [s.id, { ...s, n }]));
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[đ]/g, 'd').replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 export const bare = t => norm(String(t ?? '').replace(/\(.*?\)|\[.*?\]/g, '')) || norm(t);
-export const slug = s => norm(s).replace(/ /g, '-').slice(0, 44);
+const plain = /^[\x20-\x7e]*$/; // navadni naslovi gredo po hitri poti, izid je enak
+export const slug = s => (plain.test(s) ? s.toLowerCase().replace(/&/g, ' and ').replace(/['`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() : norm(s)).replace(/ /g, '-').slice(0, 44);
+// Knjižnica: najprej le naslovi in tonalitete, izvajalci in posnetki se pridružijo takoj za kolesoma
+export const base = new Map(LIB.map(([t, c, k, id], n) => { id ||= slug(t); return [id, { id, t, b: '', c: CATS[c], k, ks: '', n }]; }));
+export function attach(L) { for (const [id, b, ks, k2, p, o] of L) { const s = base.get(id); if (s) Object.assign(s, { b, ks, p, o }, k2 == null ? {} : { k2 }); } memo.clear(); }
 export const pick = a => a[Math.floor(Math.random() * a.length)];
 export const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const yid = u => { u = String(u ?? '').trim(); const m = u.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})(?![\w-])/) || u.match(/^([\w-]{11})$/); return m ? m[1] : ''; };

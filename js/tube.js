@@ -44,7 +44,13 @@ export async function google_(url, { method = 'GET', body, type = 'application/j
 
 // ---------- Javni podatki: s prijavo ali s ključem, ki ima vklopljen YouTube ----------
 const API = 'https://www.googleapis.com/youtube/v3/';
-const keyFor = () => S.dev.ykey || (S.dev.gkey && !(S.dev.noyt > Date.now()) ? S.dev.gkey : '');
+// Gemini ključi nove vrste (AQ.) za YouTube nikoli ne veljajo, zato jih niti ne poskuša
+const keyFor = () => (S.dev.ykey && !(S.dev.noyk > Date.now()) ? S.dev.ykey : S.dev.gkey && !S.dev.gkey.startsWith('AQ.') && !(S.dev.noyt > Date.now()) ? S.dev.gkey : '');
+export async function testTube(k) {
+  let r; try { r = await fetch(API + 'videos?part=id&id=UMetmC8Bcvk&key=' + encodeURIComponent(k)); } catch { return 'Ni povezave do interneta.'; }
+  if (r.ok) return ''; const t = await r.text().catch(() => '');
+  return /quotaExceeded|rateLimit|dailyLimit/i.test(t) ? '' : /SERVICE_DISABLED|accessNotConfigured|has not been used/i.test(t) ? 'V projektu tega ključa YouTube Data API v3 še ni vklopljen.' : /referer|REFERRER/i.test(t) ? 'Ključ ne dovoli te strani. Med dovoljene naslove dodaj ' + location.origin + '/*.' : /not supported by this API/i.test(t) ? 'To je Gemini ključ, YouTube potrebuje svojega.' : /SERVICE_BLOCKED|are blocked/i.test(t) ? 'Ključ je omejen na druge storitve. Dovoli mu YouTube Data API v3.' : r.status >= 500 ? 'YouTube se ne oglaša. Poskusi čez minuto.' : 'YouTube tega ključa ne sprejme.';
+}
 export const canSearch = () => (signed() ? 'prijava' : keyFor() ? 'kljuc' : '');
 export async function get(path) {
   if (signed()) return google_(API + path);
@@ -54,7 +60,9 @@ export async function get(path) {
   const e = (await r.json().catch(() => ({}))).error || {}, all = JSON.stringify(e);
   if (/quotaExceeded|rateLimitExceeded|dailyLimit/i.test(all)) throw err('quota', 'Dnevna omejitev YouTuba je porabljena. Obnovi se ob ' + clock(reset()) + '.');
   if (r.status === 404) throw err('http', 'YouTube tega ne najde.');
-  dev(S.dev.ykey ? { ykey: '', ytok: 0 } : { noyt: Date.now() + 3 * 864e5, ytok: 0 }); dirty(); // ključ za YouTube ne velja
+  if (r.status >= 500) throw err('http', 'YouTube se ne oglaša. Poskusi čez minuto.');
+  if (r.status === 400 && !/key/i.test(all)) throw err('http', 'YouTube napaka 400.');
+  dev(key === S.dev.ykey ? { noyk: Date.now() + 864e5, ytok: 0 } : { noyt: Date.now() + 3 * 864e5, ytok: 0 }); dirty(); // ključ za YouTube ne velja
   throw err('link', 'Za iskanje izvedb poveži YouTube.');
 }
 const TXT = { '&amp;': '&', '&#39;': "'", '&quot;': '"', '&lt;': '<', '&gt;': '>' }, plain = s => String(s || '').replace(/&(amp|#39|quot|lt|gt);/g, x => TXT[x]);
@@ -95,7 +103,7 @@ export async function info(i) {
 
 // ---------- Uskladitev z YouTubom: všečki pridejo na kolo, seznam novih izvedb gre v YouTube Music ----------
 let busy = false;
-export async function sync(say, { identify, refill } = {}) {
+export async function sync(say, { identify, refill, queue = [] } = {}) {
   if (busy) return ''; busy = true;
   const Y = S.yt; let plus = 0, minus = 0, put_ = 0, note = '';
   try {
@@ -121,13 +129,19 @@ export async function sync(say, { identify, refill } = {}) {
     dirty(true);
     const items = []; for (let p = ''; ;) { const r = await google_(API + 'playlistItems?part=snippet&maxResults=50&playlistId=' + Y.pl + (p ? '&pageToken=' + p : '')); items.push(...(r.items || [])); p = r.nextPageToken; if (!p || items.length > 149) break; }
     const inside = new Set(); let del = 0;
-    for (const x of items) { const i = x.snippet.resourceId.videoId, s = song(lib.get(i)); if (lib.has(i) && (!s || s.on || s.del || s.hid?.includes(i)) && del < 20) { await google_(API + 'playlistItems?id=' + encodeURIComponent(x.id), { method: 'DELETE' }); del++; } else inside.add(i); }
+    for (const x of items) { const i = x.snippet.resourceId.videoId, s = song(lib.get(i)); if (lib.has(i) && !queue.includes(i) && (!s || s.on || s.del || s.hid?.includes(i)) && del < 20) { await google_(API + 'playlistItems?id=' + encodeURIComponent(x.id), { method: 'DELETE' }); del++; } else inside.add(i); }
+    // Najprej vrsta iz Poslušaj, po vrsti na vrh seznama
+    const insert = (i, position) => google_(API + 'playlistItems?part=snippet', { method: 'POST', body: { snippet: { playlistId: Y.pl, resourceId: { kind: 'youtube#video', videoId: i }, ...(position == null ? {} : { position }) } } });
+    for (const i of queue) {
+      if (inside.has(i) || put_ >= 20) continue; say(`Pošiljam vrsto: ${put_ + 1} …`);
+      try { await insert(i, put_).catch(e => { if (['quota', 'auth', 'net'].includes(e.code)) throw e; return insert(i); }); inside.add(i); put_++; } catch (e) { if (['quota', 'auth', 'net'].includes(e.code)) throw e; }
+    }
     if (inside.size < 30) {
       if (refill) { say('Iščem nove izvedbe …'); try { await refill(); } catch {} }
       const pool = [...mix(sugs().filter(s => !s.h)), ...mix(songs().filter(s => !s.on))].filter(s => !piano(s).some(v => inside.has(v.i))).map(s => piano(s)[0]).filter(Boolean);
       for (const v of pool) {
         if (inside.size >= 30 || put_ >= 25) break; say(`Dodajam na seznam: ${put_ + 1} …`);
-        try { await google_(API + 'playlistItems?part=snippet', { method: 'POST', body: { snippet: { playlistId: Y.pl, resourceId: { kind: 'youtube#video', videoId: v.i } } } }); inside.add(v.i); put_++; } catch (e) { if (['quota', 'auth', 'net'].includes(e.code)) throw e; }
+        try { await insert(v.i); inside.add(v.i); put_++; } catch (e) { if (['quota', 'auth', 'net'].includes(e.code)) throw e; }
       }
     }
     Y.last = `Usklajeno ${new Date().toLocaleString('sl-SI', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}. Novih na kolesu: ${plus}, odstranjenih izvedb: ${minus}, dodanih na seznam: ${put_}.${note}`;

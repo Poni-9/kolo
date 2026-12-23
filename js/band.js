@@ -2,6 +2,7 @@
 import { mod, noteName } from './theory.js';
 import { events } from './patterns.js';
 import { piano, note, hush, unlock, context, now, output } from './sound.js';
+import { alone } from './ui.js';
 
 const BLACK = new Set([1, 3, 6, 8, 10]);
 export class Keyboard {
@@ -33,6 +34,7 @@ export function sequence(bars, meter, p) {
 export class Band {
   constructor(on = {}) { this.on = on; this.playing = false; }
   async start({ pattern, seq, bpm, count = false }) {
+    alone(this);
     this.stop(); const run = (this.run = {}); unlock();
     await piano(); if (this.run !== run) return;
     try { await context().resume(); } catch {} if (this.run !== run) return;

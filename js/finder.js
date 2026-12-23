@@ -2,7 +2,7 @@
 import PIANISTS from '../data/pianists.js';
 import { S, dev, dirty, song, songs, ids, mine, sugs, gone, vids, piano, addVids, put, same, slug, mix, norm, yid } from './store.js';
 import { suggest, identify, choose, keysOf } from './brain.js';
-import { search, details, uploads, canSearch, info } from './tube.js';
+import { get, search, details, uploads, canSearch, info } from './tube.js';
 import { best, rate, original } from './rank.js';
 
 const FOLK = /^(ljudska|slovenska ljudska|angle\w+ ljudska|tradicional\w*|traditional|neznan\w*|folk)$/i;
@@ -114,7 +114,7 @@ function store(R, tag) {
 export const fromVideos = (L, tag) => store(L.map(v => ({ ...guess(v), hit: 6, v })), tag);
 // Povezava do kanala, posnetka ali ime z @
 export async function findPianist(text) {
-  const { get } = await import('./tube.js'), t = String(text).trim(), vid = yid(t), uc = t.match(/UC[\w-]{22}/)?.[0], at = t.match(/@([\w.\-]+)/)?.[1];
+  const t = String(text).trim(), vid = yid(t), uc = t.match(/UC[\w-]{22}/)?.[0], at = t.match(/@([\w.\-]+)/)?.[1];
   if (vid && /youtu/.test(t)) { const [v] = await details([{ i: vid, t: '', c: '' }]); if (!v?.h) throw new Error('Tega posnetka ne najdem.'); follow(v.h, v.c); return v.c; }
   const q = uc ? 'id=' + uc : 'forHandle=' + encodeURIComponent('@' + (at || t.replace(/\s+/g, ''))), j = await get('channels?part=snippet&' + q), c = j.items?.[0];
   if (!c) throw new Error('Tega kanala ne najdem. Prilepi povezavo do kanala ali njegovega posnetka.');

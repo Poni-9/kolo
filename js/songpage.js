@@ -5,7 +5,7 @@ import { $, ic, press, page, go, home, hook, sheet, shut, toast, docked, time } 
 import { setKey, setSong, onLand } from './home.js';
 import { Tube } from './player.js';
 import { findFor, findOriginal, link } from './finder.js';
-import { canSearch, info } from './tube.js';
+import { canSearch, info, signIn, prepare } from './tube.js';
 import { listen } from './brain.js';
 import { pattern } from './patterns.js';
 import { renderChords, stopChords } from './chords.js';
@@ -26,7 +26,7 @@ export function initSong() {
   hook('pesem', { enter(id) { open(id || view || S.dev.cs); }, leave() { if (!docked()) quiet(); } });
   hook('kolo', { leave(to) { if (to !== 'pesmi' && to !== 'pesem') quiet(); } }); hook('pesmi', { leave(to) { if (to !== 'kolo' && to !== 'pesem') quiet(); } });
   onLand(() => { if (S.dev.cs && S.dev.cs !== view && page() === 'kolo') open(S.dev.cs, true); else draw(); });
-  let t = 0; onChange(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { if (visible()) draw(); }); });
+  let t = 0; onChange(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { if (!visible()) return; if (!current() && song(S.dev.cs)) open(S.dev.cs, true); else draw(); }); });
   $('p-tabs').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { tab = b.dataset.p; if (tab !== 'akordi') stopChords(); draw(true); } };
   $('p-fav').onclick = () => put(view, { fav: current().fav ? 0 : 1 });
   $('p-on').onclick = () => { const s = current(), on = !s.on; putOn(view, on ? 1 : 0); toast(on ? 'Na kolesu.' : 'Umaknjeno s kolesa. V zbirki ostane.', () => putOn(s.id, on ? 0 : 1)); };
@@ -39,7 +39,7 @@ export function initSong() {
 }
 const visible = () => page() === 'pesem' || docked();
 export function open(id, soft) {
-  const s = song(id); if (!s) { view = null; $('p-t').textContent = ''; return; }
+  const s = song(id); $('pesem').classList.toggle('prazna', !s); if (!s) { quiet(true); view = null; return; }
   if (id !== view) { quiet(true); view = id; note = ''; busy = ''; shown = ''; $('p-ear').innerHTML = ''; }
   if (!soft && s.on && S.dev.cs !== id) setSong(id);
   draw(true); if (visible()) auto(s);
@@ -99,7 +99,7 @@ function control(c) {
 // Gemini posluša izvedbo
 function ear(v) {
   const s = current(), a = s.ear?.[v.i]; if (v.o) { $('p-ear').innerHTML = ''; return; }
-  $('p-ear').innerHTML = a ? `<div class="kart"><h3>${esc(a.style || 'Leva roka')}</h3><p>${esc(a.left)}</p>${a.right ? `<p class="m">${esc(a.right)}</p>` : ''}${a.try ? `<p>${esc(a.try)}</p>` : ''}<div class="row">${a.p ? `<button class="b k" data-vaja="${a.p}">Vadi: ${esc(pattern(a.p).n)}</button>` : ''}<span class="m">Opisal Gemini, preveri z ušesi.</span></div></div>` : `<div class="row"><button class="b" data-ear="1">${ic('val')}Kaj dela leva roka?</button></div>`;
+  $('p-ear').innerHTML = a ? `<div class="kart"><h3>${esc(a.style ? a.style[0].toUpperCase() + a.style.slice(1) : 'Leva roka')}</h3><p>${esc(a.left)}</p>${a.right ? `<p class="m">${esc(a.right)}</p>` : ''}${a.try ? `<p>${esc(a.try)}</p>` : ''}<div class="row">${a.p ? `<button class="b k" data-vaja="${a.p}">Vadi: ${esc(pattern(a.p).n)}</button>` : ''}<span class="m">Opisal Gemini, preveri z ušesi.</span></div></div>` : `<div class="row"><button class="b" data-ear="1">${ic('val')}Kaj dela leva roka?</button></div>`;
 }
 async function hear() {
   const s = current(), v = vids(s).find(x => x.i === tube.id); if (!v) return; const E = $('p-ear'), B = E.querySelector('button'); B.disabled = true; B.lastChild.textContent = 'Gemini posluša …';
@@ -117,7 +117,7 @@ async function auto(s) {
   if (!vids(song(s.id)).some(v => v.o) && !((s.ot || 0) > week * 1)) { try { await findOriginal(s.id); } catch {} }
   if (view === s.id) { shown = ''; draw(); }
 }
-export function connect(why, then) { sheet('Poveži YouTube', `<p>${esc(why)}</p><p class="m" style="margin-top:8px">Prijaviš se s svojim Google računom, enkrat na uro uporabe.</p><div class="row"><button class="b w" data-yt>Poveži YouTube</button></div><p class="m" id="cn-s" role="status" style="margin-top:10px"></p>`, { async click(b) { if (!b?.dataset || !('yt' in b.dataset)) return; const { signIn } = await import('./tube.js'); try { await signIn(); shut(); toast('YouTube je povezan.'); then?.(); } catch (e) { const E = $('cn-s'); if (E) E.textContent = e.message; } } }); import('./tube.js').then(m => m.prepare()).catch(() => {}); }
+export function connect(why, then) { sheet('Poveži YouTube', `<p>${esc(why)}</p><p class="m" style="margin-top:8px">Prijaviš se s svojim Google računom, enkrat na uro uporabe.</p><div class="row"><button class="b w" data-yt>Poveži YouTube</button><button class="b" data-go="nastavitve" data-id="yt">Raje brez prijave</button></div><p class="m" id="cn-s" role="status" style="margin-top:10px"></p>`, { async click(b) { if (!b?.dataset || !('yt' in b.dataset)) return; try { await signIn(); shut(); toast('YouTube je povezan.'); then?.(); } catch (e) { const E = $('cn-s'); if (E) E.textContent = e.message; } } }); prepare().catch(() => {}); }
 function paste() {
   const s = current(); sheet('Dodaj posnetek', '<label>YouTube povezava<input class="f" id="pa-u" inputmode="url" placeholder="https://youtu.be/…"></label><div class="row"><button class="b w" data-ok>Dodaj</button></div><p class="m" id="pa-s" role="status" style="margin-top:10px"></p>', { async click(b) {
     if (!b?.dataset || !('ok' in b.dataset)) return; const i = yid($('pa-u').value); if (!i) { $('pa-s').textContent = 'To ni povezava do YouTube posnetka.'; return; }

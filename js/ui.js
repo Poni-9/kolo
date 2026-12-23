@@ -6,6 +6,7 @@ export const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/><
 export const press = (el, on) => el.setAttribute('aria-pressed', !!on);
 const B = document.body, PAGES = ['kolo', 'poslusaj', 'dodaj', 'pesmi', 'vaja', 'nastavitve', 'pesem'];
 export const page = () => B.dataset.page;
+export const alone = who => document.dispatchEvent(new CustomEvent('tiho', { detail: who })); // naenkrat igra ena stvar: kdor začne, utiša druge
 const hooks = {}; export const hook = (p, h) => { hooks[p] = { ...hooks[p], ...h }; };
 let away = false, wait = 0; // away: zunaj prve strani; wait: naš korak nazaj je naročen, a še ni končan
 
@@ -21,10 +22,12 @@ export function shape() {
 }
 for (const k in M) M[k].addEventListener('change', shape);
 // Skrite strani niso dosegljive s tipkovnico in bralniki zaslona
-function freeze() { const p = page(), sheet = !$('sheet').hidden; for (const x of PAGES) $(x).inert = sheet || !(x === p || (x === 'pesem' && docked())); $('nav').inert = sheet; }
+function freeze() { const p = page(), sheet = !$('sheet').hidden; for (const x of PAGES) $(x).inert = sheet || !(x === p || (x === 'pesem' && docked()) || $(x).classList.contains('mini')); $('nav').inert = sheet; }
 
 // ---------- Prehodi ----------
+let arg0; // s čim je bila stran nazadnje odprta
 function show(p, arg) {
+  arg0 = arg;
   const was = page();
   if (was !== p) { hooks[was]?.leave?.(p); B.dataset.page = p; }
   for (const x of PAGES) if (x !== 'kolo') $(x).classList.toggle('on', x === p);
@@ -40,9 +43,10 @@ const unstep = () => { if (!away) return; away = false; if (!wait) { wait = setT
 export function go(p, arg) {
   shut(true); if (B.classList.contains('solo')) solo(false, true);
   if (p === 'kolo') return home();
-  if (p === 'pesem' && docked()) { hooks.pesem.enter(arg, page()); return; }
+  if (p === 'pesem' && docked()) { hooks.pesem?.enter(arg, page()); return; }
   step(); if (page() !== p || arg !== undefined) { if (p !== 'pesmi') $(p).scrollTop = 0; show(p, arg); } else $(p).scrollTo({ top: 0, behavior: 'smooth' });
 }
+export const replay = () => { if (page() !== 'kolo') hooks[page()]?.enter?.(arg0, 'kolo'); };
 export function home() { shut(true); solo(false, true); if (page() !== 'kolo') show('kolo'); unstep(); }
 addEventListener('popstate', () => { if (wait) return settled(); away = false; shut(true); solo(false, true); if (page() !== 'kolo') show('kolo'); });
 if (history.state?.kolo) { away = true; unstep(); }
@@ -51,7 +55,7 @@ if (history.state?.kolo) { away = true; unstep(); }
 export function solo(on, quiet) {
   if (B.classList.contains('solo') === on) return;
   B.classList.toggle('solo', on); $('samo').innerHTML = ic(on ? 'manj' : 'samo'); $('samo').setAttribute('aria-label', on ? 'Pokaži vse' : 'Samo kolo');
-  if (on) { step(); document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
+  if (on) { alone('kolo'); step(); document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); }
   else { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (!quiet) unstep(); }
   shape();
 }

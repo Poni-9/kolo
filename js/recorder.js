@@ -1,7 +1,7 @@
 // Posnemi se: posnetki ostanejo v shrambi te naprave (IndexedDB)
 import { S, dev, song, esc } from './store.js';
 import { KEYS } from './theory.js';
-import { ic, toast, time } from './ui.js';
+import { ic, toast, time, alone } from './ui.js';
 
 let db = null;
 const open = () => (db ||= new Promise((ok, no) => { const r = indexedDB.open(new URLSearchParams(location.search).has('preizkus') ? 'kolo-posnetki-preizkus' : 'kolo-posnetki', 1); r.onupgradeneeded = () => r.result.createObjectStore('r', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; no(new Error('Shramba za posnetke ni na voljo.')); }; }));
@@ -10,7 +10,7 @@ export const all = () => run('readonly', s => s.getAll()).then(L => L.sort((a, b
 const save = x => run('readwrite', s => s.put(x)), kill = id => run('readwrite', s => s.delete(id));
 
 let rec = null; export const recording = () => !!rec;
-export const mic = () => { if (!navigator.mediaDevices?.getUserMedia) return Promise.reject(new Error('Ta brskalnik ne omogoča mikrofona.')); return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).catch(e => { throw new Error(e.name === 'NotAllowedError' ? 'Mikrofon ni dovoljen. Dovoli ga v nastavitvah strani.' : e.name === 'NotFoundError' ? 'Mikrofona ne najdem.' : 'Mikrofona ni mogoče vklopiti.'); }); };
+export const mic = () => { alone('mikrofon'); if (!navigator.mediaDevices?.getUserMedia) return Promise.reject(new Error('Ta brskalnik ne omogoča mikrofona.')); return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).catch(e => { throw new Error(e.name === 'NotAllowedError' ? 'Mikrofon ni dovoljen. Dovoli ga v nastavitvah strani.' : e.name === 'NotFoundError' ? 'Mikrofona ne najdem.' : 'Mikrofona ni mogoče vklopiti.'); }); };
 const PAGES = new Set(); let url = '';
 export const stopRec = () => rec?.stop();
 
@@ -34,7 +34,7 @@ export function recorder(E, id) {
         m.onstop = async () => { clearInterval(rec?.t); rec = null; for (const t of st.getTracks()) t.stop(); const s = (Date.now() - t0) / 1000; if (s > 1 && P.length) try { await save({ ...meta, d: s, b: new Blob(P, { type: m.mimeType }) }); toast('Posnetek je shranjen.'); } catch (x) { toast(x.message); } for (const f of PAGES) f(); };
         m.start(1000); rec = m; rec.t = setInterval(() => { T.textContent = time((Date.now() - t0) / 1000); if (Date.now() - t0 > 18e5) m.stop(); }, 500);
       } catch (x) { T.textContent = x.message; } B.disabled = false; if (rec) show();
-    } else if (d.play) { const A = L.querySelector(`[data-a="${d.play}"]`), was = A.firstChild; for (const x of L.querySelectorAll('[data-a]')) x.innerHTML = ''; URL.revokeObjectURL(url); if (!was) { url = URL.createObjectURL(r.b); A.innerHTML = `<audio controls autoplay src="${url}" style="width:100%;margin-top:8px"></audio>`; } }
+    } else if (d.play) { alone('posnetek'); const A = L.querySelector(`[data-a="${d.play}"]`), was = A.firstChild; const old = url; for (const x of L.querySelectorAll('[data-a]')) x.innerHTML = ''; setTimeout(() => URL.revokeObjectURL(old), 3e3); if (!was) { url = URL.createObjectURL(r.b); A.innerHTML = `<audio controls autoplay src="${url}" style="width:100%;margin-top:8px"></audio>`; } }
     else if (d.share) { const ext = /mp4/.test(r.b.type) ? 'm4a' : /ogg/.test(r.b.type) ? 'ogg' : 'webm', f = new File([r.b], `${r.n.replace(/[^\p{L}\p{N} _-]/gu, '')} ${KEYS[r.k].full}.${ext}`, { type: r.b.type }); if (navigator.canShare?.({ files: [f] })) navigator.share({ files: [f] }).catch(() => {}); else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); } }
     else if (d.del) { await kill(r.id); list(); toast('Posnetek je izbrisan.', async () => { await save(r); list(); }); }
   };
