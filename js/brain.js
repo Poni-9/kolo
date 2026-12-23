@@ -88,16 +88,17 @@ export async function chart(s) {
   return { k, m: [2, 3, 4].includes(+r.beats) ? +r.beats : 4, bpm: Math.min(240, Math.max(40, +r.bpm || 100)), p: parts, tip: String(r.tip || '').slice(0, 220), sure: r.sure ? 1 : 0, src: 'g' };
 }
 
-// Gemini posluša izvedbo in pove, kaj počne leva roka
+// Gemini posluša izvedbo: kaj počneta roki, v celoti in po odsekih. Odseki dajo vadnici po izvedbi smiselne fraze.
+const secs = x => { const m = String(x ?? '').match(/^(?:(\d+):)?(\d+):(\d\d)/); return m ? (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] : /^\d+(\.\d+)?s?$/.test(String(x)) ? parseFloat(x) : -1; };
 export async function listen(v, s) {
-  const from = v.d && v.d < 80 ? 0 : 20, to = v.d ? Math.min(v.d, from + 70) : from + 70;
-  const r = await ask({
-    parts: [{ fileData: { fileUri: 'https://www.youtube.com/watch?v=' + v.i }, videoMetadata: { startOffset: from + 's', endOffset: Math.floor(to) + 's' } }], config: { mediaResolution: 'MEDIA_RESOLUTION_LOW' }, wait: 120000,
-    text: `${WHO}\nTo je odsek klavirske izvedbe "${v.t}"${s ? ` (pesem ${s.t})` : ''}. Pianist, ki igra po posluhu, se hoče naučiti, kako tukaj dela leva roka. Opiši samo, kar res slišiš in vidiš. Če ne slišiš klavirja, to povej v left.\nstyle: slog v 2 do 4 slovenskih besedah. pattern: najbližji vzorec: ${PATTERNS.map(p => p.id).join(', ')} ali drugo. left: v dveh ali treh kratkih slovenskih stavkih, kaj igra leva roka (kje je bas, kje akordi, razpon, ritem). right: en stavek o desni roki. practice: en stavek, kako to vaditi po korakih. energy: 1 do 5.`,
-    schema: obj({ style: str, pattern: str, left: str, right: str, practice: str, energy: int }),
+  const to = Math.min(v.d || 300, 360), r = await ask({
+    parts: [{ fileData: { fileUri: 'https://www.youtube.com/watch?v=' + v.i }, videoMetadata: { startOffset: '0s', endOffset: Math.floor(to) + 's' } }], config: { mediaResolution: 'MEDIA_RESOLUTION_LOW' }, wait: 150000,
+    text: `${WHO}\nTo je klavirska izvedba "${v.t}"${s ? ` (pesem ${s.t})` : ''}. Pianist, ki igra po posluhu, se jo hoče naučiti. Opiši samo, kar res slišiš in vidiš. Če ne slišiš klavirja, to povej v left.\nstyle: slog v 2 do 4 slovenskih besedah. pattern: najbližji vzorec leve roke: ${PATTERNS.map(p => p.id).join(', ')} ali drugo. left: v dveh ali treh kratkih slovenskih stavkih, kaj igra leva roka (kje je bas, kje akordi, razpon, ritem). right: en stavek o desni roki. practice: en stavek, kako to vaditi po korakih. energy: 1 do 5.\nparts: odseki izvedbe po vrsti (uvod, kitica, refren, most, konec), največ 14, vsak vsaj 6 sekund. at: začetek odseka kot M:SS. name: kratko slovensko ime. left in right: v enem kratkem slovenskem stavku, kaj v tem odseku igra leva in kaj desna roka. chords: akordi odseka po vrsti, kot zvenijo v tej izvedbi, v angleškem zapisu, ločeni s presledkom, največ 12; če nisi prepričan, "".`,
+    schema: obj({ style: str, pattern: str, left: str, right: str, practice: str, energy: int, parts: arr(obj({ at: str, name: str, left: str, right: str, chords: str })) }),
   });
   if (!r?.left) throw new Error('Gemini te izvedbe ni mogel poslušati.');
-  return { style: String(r.style || '').slice(0, 60), p: PATTERNS.some(p => p.id === r.pattern) ? r.pattern : '', left: String(r.left).slice(0, 500), right: String(r.right || '').slice(0, 240), try: String(r.practice || '').slice(0, 300), e: Math.min(5, Math.max(1, +r.energy || 3)) };
+  const d = (Array.isArray(r.parts) ? r.parts : []).map(p => [secs(p.at), String(p.name || 'Del').slice(0, 24), String(p.left || '').slice(0, 200), String(p.right || '').slice(0, 200), String(p.chords || '').split(/[\s,|]+/).filter(parseChord).slice(0, 12).join(' ')]).filter(p => p[0] >= 0 && p[0] < to - 3).sort((a, b) => a[0] - b[0]).filter((p, i, L) => !i || p[0] - L[i - 1][0] > 2).slice(0, 14); if (d.length && d[0][0] > 4) d.unshift([0, 'Začetek', '', '', '']); else if (d.length) d[0][0] = 0;
+  return { style: String(r.style || '').slice(0, 60), p: PATTERNS.some(p => p.id === r.pattern) ? r.pattern : '', left: String(r.left).slice(0, 500), right: String(r.right || '').slice(0, 240), try: String(r.practice || '').slice(0, 300), e: Math.min(5, Math.max(1, +r.energy || 3)), d: d.length > 1 ? d : [] };
 }
 // Zamisel za lastno priredbo: po delih pesmi, na stopnji, ki jo pianist že zmore
 export async function arrange(s) {

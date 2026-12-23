@@ -1,6 +1,7 @@
 // Pripravi aplikacijo za objavo.
 //   stran.html + app.css + jedro (kolesi)  ->  index.html      ena sama datoteka, zato se kolesi odpreta takoj
 //   vse ostale strani in izvedbe           ->  app/ostalo.js   naloži se takoj za kolesoma
+//   note/stran.html + note/*.js            ->  note.html, app/note.js, app/note-delavec.js   posebna stran za note
 // Uporaba: povečaj VERSION v js/settings.js, nato  cd orodja && npm install && npm run zlozi
 import { createRequire } from 'node:module';
 import crypto from 'node:crypto';
@@ -31,6 +32,11 @@ html = put(html, '<link rel="stylesheet" href="app.css">', ['narrow', 'wide'].ma
 html = put(html, '<script type="module" src="js/app.js"></script>', `<script type="module">${js}</script>`);
 html = put(html, "script-src 'self'", `script-src 'self' ${hash(js)}`);
 write('index.html', html.replace('<!DOCTYPE html>', `<!DOCTYPE html>\n<!-- Kolo pesmi ${V}. Zloženo iz stran.html, app.css in js; urejaj tam. -->`));
+// Note iz posnetka: svoja stran in delavec, da glavna aplikacija ostane lahka
+const page = async f => (await build({ ...common, entryPoints: [f], format: 'esm', define: { VERSION: JSON.stringify(V) } })).outputFiles[0].text;
+write('app/note.js', `/* Kolo pesmi ${V}, note */\n${await page('note/stran.js')}`); write('app/poslusa.js', `/* Kolo pesmi ${V}, posluh za vadnico */\n${await page('note/poslusa.js')}`); write('app/uho.js', await page('note/uho.js')); write('app/note-delavec.js', `/* Kolo pesmi ${V}, delavec za note */\n${await page('note/delavec.js')}`);
+const slog = (await build({ ...common, entryPoints: ['note/slog.css'], external: ['../font/*', 'font/*'] })).outputFiles[0].text.trim(); let nh = read('note/stran.html'); nh = put(nh, '<link rel="stylesheet" href="slog.css">', `<style>${slog}</style>`); nh = put(nh, '<script type="module" src="stran.js"></script>', `<script type="module" src="app/note.js?v=${V}"></script>`);
+write('note.html', nh.replace('<!DOCTYPE html>', `<!DOCTYPE html>\n<!-- Kolo pesmi ${V}. Zloženo iz mape note; urejaj tam. -->`));
 write('sw.js', read('sw.js').replace(/const V = '[\d.]+'/, `const V = '${V}'`));
-for (const f of ['index.html', 'app/ostalo.js']) { const b = fs.readFileSync(at(f)); console.log(f.padEnd(14), String(b.length).padStart(7), 'gzip', String(zlib.gzipSync(b).length).padStart(6)); }
+for (const f of ['index.html', 'app/ostalo.js', 'note.html', 'app/note.js', 'app/note-delavec.js', 'app/poslusa.js']) { const b = fs.readFileSync(at(f)); console.log(f.padEnd(14), String(b.length).padStart(7), 'gzip', String(zlib.gzipSync(b).length).padStart(6)); }
 console.log('različica', V);

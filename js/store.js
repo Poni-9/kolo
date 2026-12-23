@@ -7,8 +7,8 @@ export const CATS = ['Božične', 'Disney', 'Filmske', 'Slovenske', 'Rock', 'Pop
 
 const SET = { keys: null, both: 0, norep: 1, snd: 1, chord: 1, task: 1, min: 20, auto: 0, wake: 1, scan: 1, f: [], u: 0 };
 const DEV = { cs: null, ck: 0, tk: null, bag: [], kbag: [], gkey: '', gm: '', ykey: '', st: 'zame', clip: 0, panel: 1, scanAt: 0, scanMsg: '', use: {}, seen: {} };
-// uc: učenje. st: stopnja 1–5; sk: veščine; ses: opravljene vaje; ak: hitrost akordov po tonalitetah; no: pesmi, ki jih na poti ne želiš
-const UC = () => ({ st: 1, u: 0, sk: {}, ses: [], ak: {}, no: [] });
+// uc: učenje. vd: opravljeni deli v vadnici; st: stopnja 1–5; sk: veščine; ses: opravljene vaje; ak: hitrost akordov po tonalitetah; no: pesmi, ki jih na poti ne želiš
+const UC = () => ({ st: 1, u: 0, sk: {}, ses: [], ak: {}, no: [], vd: {} });
 const fresh = () => ({ v: 2, s: {}, set: { ...SET }, uc: UC(), zb: [], log: [], bad: [], ps: [], yt: { pl: '', since: 0, done: [], last: '' }, dev: { ...DEV } });
 const whole = o => ({ ...fresh(), ...o, uc: { ...UC(), ...o.uc }, set: { ...SET, ...o.set }, dev: { ...DEV, ...o.dev }, yt: { ...fresh().yt, ...o.yt } });
 
@@ -79,7 +79,7 @@ export function merge(a, b) {
   const ps = new Map(); for (const p of [...(a.ps || []), ...(b.ps || [])]) if (!ps.has(p.id) || (p.u || 0) > (ps.get(p.id).u || 0)) ps.set(p.id, p);
   const A = a.yt || {}, B = b.yt || {}, late = (x, y) => { const r = { ...x }; for (const k in y) if (!r[k] || (y[k].u || 0) > (r[k].u || 0)) r[k] = y[k]; return r; }, p = { ...UC(), ...a.uc }, q = { ...UC(), ...b.uc };
   const zb = new Map(); for (const z of [...(a.zb || []), ...(b.zb || [])]) if (!zb.has(z.id) || (z.u || 0) > (zb.get(z.id).u || 0)) zb.set(z.id, z);
-  return { ...a, s, zb: [...zb.values()], uc: { st: (q.u || 0) > (p.u || 0) ? q.st : p.st, u: Math.max(p.u || 0, q.u || 0), no: union(p.no, q.no).slice(-80), sk: late(p.sk, q.sk), ak: late(p.ak, q.ak), ses: union(p.ses, q.ses, x => x[0]).sort((x, y) => x[0] - y[0]).slice(-500) }, ps: [...ps.values()], set: (b.set?.u || 0) > (a.set?.u || 0) ? { ...SET, ...b.set } : a.set,
+  return { ...a, s, zb: [...zb.values()], uc: { st: (q.u || 0) > (p.u || 0) ? q.st : p.st, u: Math.max(p.u || 0, q.u || 0), no: union(p.no, q.no).slice(-80), sk: late(p.sk, q.sk), ak: late(p.ak, q.ak), vd: late(p.vd, q.vd), ses: union(p.ses, q.ses, x => x[0]).sort((x, y) => x[0] - y[0]).slice(-500) }, ps: [...ps.values()], set: (b.set?.u || 0) > (a.set?.u || 0) ? { ...SET, ...b.set } : a.set,
     log: union(a.log, b.log, x => x[0]).sort((x, y) => x[0] - y[0]).slice(-1000), bad: union(b.bad, a.bad, x => x.i).slice(-40),
     yt: { pl: A.pl || B.pl || '', since: Math.min(A.since || Infinity, B.since || Infinity) % Infinity || A.since || B.since || 0, done: union(B.done, A.done).slice(-1500), last: A.last || '' } };
 }

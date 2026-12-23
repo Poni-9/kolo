@@ -87,7 +87,7 @@
     <button id="r-alt" aria-label="Druga izvedba iste pesmi"><svg class="i"><use href="#i-osvezi"/></svg><span>Druga izvedba</span></button>
    </div>
    <p class="m" id="r-s" role="status"></p><div id="r-link" class="row" hidden style="justify-content:center"><button class="b">Poveži YouTube za nove izvedbe</button></div>
-   <div class="row" id="r-bgw"><button class="b" id="r-bg" aria-haspopup="dialog"><svg class="i"><use href="#i-noc"/></svg>V ozadju</button></div>
+   <div class="row" id="r-bgw"><button class="b" id="r-uci"><svg class="i"><use href="#i-vaja"/></svg>Nauči se</button><button class="b" id="r-bg" aria-haspopup="dialog"><svg class="i"><use href="#i-noc"/></svg>V ozadju</button></div>
   </div>
   <div id="r-side"><div class="row sb"><h2>Naslednje</h2><button class="b" id="r-pi">Pianisti</button></div><div id="r-q-list"></div>
   </div>
@@ -100,6 +100,7 @@
  <div class="row"><button type="button" class="b" id="d-mic"><svg class="i"><use href="#i-mik"/></svg><span>Povej</span></button><button class="b w grow" id="d-go">Dodaj na kolo</button></div></form>
  <div class="chips" id="d-ideas"></div>
  <p class="m" id="d-s" role="status"></p><button class="b" id="d-link" hidden style="margin-top:10px">Poveži YouTube</button><div id="d-list"></div>
+ <button class="b" id="d-not" style="margin-top:22px"><svg class="i"><use href="#i-nota"/></svg>Note iz zvočne datoteke</button>
  <details id="d-man"><summary>Vpiši ročno</summary><form id="d-mf"><label>Naslov<input class="f" id="d-mt" required></label><label>Izvajalec<input class="f" id="d-mb"></label><label>Original<select class="f" id="d-mk"></select></label><label>YouTube povezava<input class="f" id="d-mu" inputmode="url"></label><button class="b w">Dodaj na kolo</button></form></details>
 </div></section>
 
@@ -114,9 +115,15 @@
 </div></section>
 
 <section class="pg" id="vaja" aria-label="Vaja"><div class="in">
- <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><h1 tabindex="-1">Vaja</h1></div>
+ <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><h1 id="v-h1" tabindex="-1">Vaja</h1><b id="d-t" hidden></b><button class="ic" id="d-n" aria-label="Naslednje" hidden><svg class="i"><use href="#i-naprej"/></svg></button></div>
  <div class="seg" id="v-tabs" role="tablist"><button role="tab" data-v="pot">Danes</button><button role="tab" data-v="roka">Tehnika</button><button role="tab" data-v="sluh">Posluh</button><button role="tab" data-v="posn">Posnetki</button><button role="tab" data-v="nap">Napredek</button></div>
  <div id="v-pot"></div><div id="v-roka" hidden></div><div id="v-sluh" hidden></div><div id="v-posn" hidden></div><div id="v-nap" hidden></div>
+</div></section>
+
+<section class="pg" id="uci" aria-label="Vadnica"><div class="in">
+ <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><h1 id="u-t" tabindex="-1">Vadnica</h1><label class="izberi" id="u-kl"><b id="u-kb"></b><svg class="i"><use href="#i-dol"/></svg><select id="u-k" aria-label="Tonaliteta vadnice"></select></label><button class="ic" id="u-n" aria-label="Nastavi vadnico"><svg class="i"><use href="#i-gumbi"/></svg></button></div>
+ <div class="chips" id="u-m" role="group" aria-label="Stopnja"></div>
+ <div id="u-x"></div><div id="u-0"></div>
 </div></section>
 
 <section class="pg" id="nastavitve" aria-label="Nastavitve"><div class="in">
@@ -127,7 +134,7 @@
 <section class="pg prazna" id="pesem" aria-label="Pesem"><div class="in"><div id="p-l">
  <div class="top"><button class="ic back" data-go="kolo" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></button><span class="grow"></span><button class="ic" id="p-on" aria-label="Na kolesu"><svg class="i"><use href="#i-kolo"/></svg></button><button class="ic" id="p-fav" aria-label="Všeč mi je"><svg class="i"><use href="#i-srce"/></svg></button><button class="ic" id="p-izb" aria-label="V izbor"><svg class="i"><use href="#i-izbor"/></svg></button><button class="ic" id="p-edit" aria-label="Uredi pesem"><svg class="i"><use href="#i-uredi"/></svg></button></div>
  <h1 id="p-t" tabindex="-1"></h1><p class="m" id="p-b"></p>
- <div id="p-keys"></div><div id="p-doubt"></div></div><div id="p-r">
+ <div id="p-keys"></div><button class="b w" id="p-nau"></button><div id="p-doubt"></div></div><div id="p-r">
  <div class="seg" id="p-tabs" role="tablist"><button role="tab" data-p="posn">Posnetki</button><button role="tab" data-p="akordi">Akordi</button><button role="tab" data-p="uci">Učenje</button><button role="tab" data-p="moje">Moje</button></div>
  <div id="p-posn"></div><div id="p-akordi" hidden></div><div id="p-uci" hidden></div><div id="p-moje" hidden></div>
 </div></div></section>

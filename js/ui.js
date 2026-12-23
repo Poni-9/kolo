@@ -4,7 +4,7 @@ import { S, dev, esc } from './store.js';
 export const $ = id => document.getElementById(id);
 export const ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 export const press = (el, on) => el.setAttribute('aria-pressed', !!on);
-const B = document.body, PAGES = ['kolo', 'poslusaj', 'dodaj', 'pesmi', 'vaja', 'nastavitve', 'pesem'];
+const B = document.body, PAGES = ['kolo', 'poslusaj', 'dodaj', 'pesmi', 'vaja', 'nastavitve', 'pesem', 'uci'];
 export const page = () => B.dataset.page;
 export const alone = who => document.dispatchEvent(new CustomEvent('tiho', { detail: who })); // naenkrat igra ena stvar: kdor začne, utiša druge
 const hooks = {}; export const hook = (p, h) => { hooks[p] = { ...hooks[p], ...h }; };
@@ -31,7 +31,7 @@ function show(p, arg) {
   const was = page();
   if (was !== p) { hooks[was]?.leave?.(p); B.dataset.page = p; }
   for (const x of PAGES) if (x !== 'kolo') $(x).classList.toggle('on', x === p);
-  for (const b of document.querySelectorAll('#nav [data-go]')) b.dataset.go === (p === 'pesem' ? 'pesmi' : p) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  for (const b of document.querySelectorAll('#nav [data-go]')) b.dataset.go === ({ pesem: 'pesmi', uci: 'vaja' }[p] || p) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   freeze(); hooks[p]?.enter?.(arg, was);
   if (was !== p && p !== 'kolo') $(p).querySelector('h1')?.focus({ preventScroll: true }); document.dispatchEvent(new CustomEvent('stran'));
 }
@@ -47,6 +47,8 @@ export function go(p, arg) {
   if (p === 'pesem' && docked('kolo')) { home(); hooks.pesem?.enter(arg, 'kolo'); return; } // na tablici je pesem vedno ob kolesih
   step(); if (page() !== p || arg !== undefined) { if (p !== 'pesmi') $(p).scrollTop = 0; show(p, arg); } else $(p).scrollTo({ top: 0, behavior: 'smooth' });
 }
+// Na drugo stran iste aplikacije: najprej nazaj na prvo, da Nazaj od tam pelje na kolo
+export function outside(url) { if (!away && !wait) return location.assign(url); home(); let t = 0; const f = () => { removeEventListener('popstate', f); clearTimeout(t); setTimeout(() => location.assign(url), 0); }; t = setTimeout(f, 600); addEventListener('popstate', f); }
 export const replay = () => { if (page() !== 'kolo') hooks[page()]?.enter?.(arg0, 'kolo'); };
 export function home() { shut(true); solo(false, true); if (page() !== 'kolo') show('kolo'); unstep(); }
 addEventListener('popstate', () => { if (wait) return settled(); away = false; shut(true); solo(false, true); if (page() !== 'kolo') show('kolo'); });
@@ -91,7 +93,7 @@ export const time = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600
 // Zaslon ostane prižgan, dokler igraš; po 20 minutah brez dotika ga spusti
 let lock = null, touched = Date.now();
 async function wake() {
-  const want = S.set.wake && !document.hidden && ['kolo', 'pesem', 'vaja'].includes(page()) && Date.now() - touched < 12e5;
+  const want = S.set.wake && !document.hidden && ['kolo', 'pesem', 'vaja', 'uci'].includes(page()) && Date.now() - touched < 12e5;
   if (want && !lock && navigator.wakeLock) try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch {}
   if (!want && lock) { lock.release().catch(() => {}); lock = null; }
 }

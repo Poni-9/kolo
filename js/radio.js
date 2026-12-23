@@ -1,5 +1,5 @@
 // Poslušaj: neprekinjene klavirske izvedbe. Všeček da pesem na kolo, "Ni zame" uči izbor.
-import { S, dev, dirty, song, songs, mine, sugs, piano, vids, put, like, unlike, remove, hideVid, addVids, mix, esc, sets, inSet, ease, stage } from './store.js';
+import { S, dev, dirty, song, songs, mine, sugs, piano, vids, put, putOn, like, unlike, remove, hideVid, addVids, mix, esc, sets, inSet, ease, stage } from './store.js';
 import { KEYS } from './theory.js';
 import { $, ic, hook, page, toast, sheet, shut, go, time } from './ui.js';
 import { Tube } from './player.js';
@@ -91,7 +91,7 @@ function restart() { R.q = []; R.i = -1; R.fails = 0; R.hold = false; say(''); $
 
 // ---------- Prikaz ----------
 function show(empty) {
-  const s = now(), x = st(), v = s && !empty ? piano(s).find(y => y.i === R.q[R.i]?.v) || piano(s)[0] : null; for (const b of ['r-no', 'r-like', 'r-alt']) $(b).disabled = !s || empty; $('r-prev').disabled = R.i < 1; $('r-next').disabled = !!empty && !s;
+  const s = now(), x = st(), v = s && !empty ? piano(s).find(y => y.i === R.q[R.i]?.v) || piano(s)[0] : null; for (const b of ['r-no', 'r-like', 'r-alt', 'r-uci']) $(b).disabled = !s || empty; $('r-prev').disabled = R.i < 1; $('r-next').disabled = !!empty && !s;
   $('r-link').hidden = canSearch() || !(empty || R.i > 12);
   if (!s || empty) {
     $('r-t').textContent = x[0] === 'nove' ? 'Novih izvedb še ni' : x[0] === 'moje' ? 'Na kolesu še ni posnetkov' : x[0] === 'fav' ? 'Všečkanih še ni' : own(x) ? 'V tem izboru ni posnetkov' : x[0] === 'lastna' && !S.dev.wish ? 'Kaj bi poslušal?' : 'Tu je zmanjkalo pesmi';
@@ -107,9 +107,9 @@ function chips() { const N = news().length, F = songs().some(s => s.fav); $('r-s
 export function initRadio() {
   $('r-tv').append(tube.host); $('r-tv').insertAdjacentHTML('beforeend', '<div class="cut" id="r-cw" hidden><i id="r-cut" style="transform:scaleX(0)"></i></div>');
   const clip = () => { $('r-clip').setAttribute('aria-checked', !!S.dev.clip); $('r-cw').hidden = !S.dev.clip; };
-  hook('poslusaj', { enter() { small(false); R.on = true; chips(); clip(); $('r-own').hidden = st()[0] !== 'lastna'; $('r-q').value = S.dev.wish || ''; prepare().catch(() => {}); if (now()) { show(); queue(); if (tube.id && tube.id === R.q[R.i].v) { if (!tube.playing) tube.resume(); } else play(); } else restart(); }, leave(to) { if (tube.playing && to !== 'vaja') small(true); else off(); } });
+  hook('poslusaj', { enter() { small(false); R.on = true; chips(); clip(); $('r-own').hidden = st()[0] !== 'lastna'; $('r-q').value = S.dev.wish || ''; prepare().catch(() => {}); if (now()) { show(); queue(); if (tube.id && tube.id === R.q[R.i].v) { if (!tube.playing) tube.resume(); } else play(); } else restart(); }, leave(to) { if (tube.playing && !['vaja', 'uci'].includes(to)) small(true); else off(); } });
   document.addEventListener('tiho', e => { if (e.detail !== tube && mini()) off(); });
-  $('m-like').onclick = () => { const s = now(); $('r-like').click(); const x = s && song(s.id); if (x) toast((x.fav ? 'Na kolesu in med Všečkanimi: ' : x.on ? 'Umaknjeno iz Všečkanih: ' : 'Umaknjeno s kolesa: ') + s.t); }; $('m-next').onclick = next; $('m-off').onclick = off; $('r-bg').onclick = background;
+  $('m-like').onclick = () => { const s = now(); $('r-like').click(); const x = s && song(s.id); if (x) toast((x.fav ? 'Na kolesu in med Všečkanimi: ' : x.on ? 'Umaknjeno iz Všečkanih: ' : 'Umaknjeno s kolesa: ') + s.t); }; $('m-next').onclick = next; $('m-off').onclick = off; $('r-bg').onclick = background; $('r-uci').onclick = () => { const s = now(); if (!s) return; if (!s.on) { putOn(s.id, 1); toast('Na kolesu: ' + s.t); } go('uci', { id: s.id, video: (piano(s).find(y => y.i === R.q[R.i].v) || piano(s)[0])?.i }); };
   $('r-st').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; dev({ st: b.dataset.st }); chips(); restart(); };
   $('r-own').onsubmit = e => { e.preventDefault(); const q = $('r-q').value.trim(); if (!q) return; if (!canSearch() && !S.dev.gkey) return connect('Za izbor po želji aplikacija išče po YouTubu.'); dev({ wish: q }); R.wait[tag()] = 0; $('r-q').blur(); restart(); };
   $('r-clip').onclick = () => { dev({ clip: S.dev.clip ? 0 : 1 }); clip(); if (S.dev.clip) { toast('Od vsake pesmi slišiš pol minute iz sredine.'); if (now() && tube.id) play(); } else tube.whole(); };

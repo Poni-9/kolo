@@ -12,8 +12,11 @@ import { renderChords, stopChords } from './chords.js';
 import { recorder, hushRec } from './recorder.js';
 import { pickSet } from './sets.js';
 import { learn } from './ladder.js';
+import { where, transcribe } from './learn.js';
+import { sheets, lookup } from './sheets.js';
+import { scores } from './scores.js';
 
-let view = null, tab = 'posn', busy = '', note = '', shown = '';
+let view = null, tab = 'posn', busy = '', note = '', shown = '', notes = -1; const fresh_ = () => scores().then(L => { const n = L.filter(x => x.mat).length; if (n !== notes) { notes = n; if (current() && visible()) draw(); } }).catch(() => {});
 export const current = () => song(view);
 export const KOPT = ORDER.map(k => `<option value="${k.i}">${k.full}</option>`).join('');
 const tube = new Tube(Object.assign(document.createElement('div'), { className: 'tv' }), {
@@ -32,7 +35,7 @@ export function initSong() {
   $('p-tabs').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { show(b.dataset.p); draw(true); } };
   $('p-fav').onclick = () => { if (current().fav) return put(view, { fav: 0 }); const was = current().on, id = view; like(id); toast('Med Všečkanimi.' + (was ? '' : ' Tudi na kolesu.'), () => { put(id, { fav: 0 }); if (!was) putOn(id, 0); }); }; $('p-izb').onclick = () => pickSet([view], () => draw(true));
   $('p-on').onclick = () => { const s = current(), on = !s.on; putOn(view, on ? 1 : 0); toast(on ? 'Na kolesu.' : 'Umaknjeno s kolesa. V zbirki ostane.', () => putOn(s.id, on ? 0 : 1)); };
-  $('p-edit').onclick = edit;
+  $('p-edit').onclick = edit; $('p-nau').onclick = () => go('uci', { id: view }); fresh_(); document.addEventListener('stran', fresh_);
   $('p-keys').onchange = e => { if (e.target.id === 'p-sel') setKey(+e.target.value); };
   $('p-keys').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k) setKey(+b.dataset.k); else edit(); };
   $('p-doubt').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.ok) { put(view, { k: +b.dataset.ok, ks: 'm', k2: null }); toast('Original potrjen: ' + KEYS[+b.dataset.ok].full); } else edit(); };
@@ -64,6 +67,7 @@ function draw(full) {
       : s.ks === 't' ? '<p class="m">Običajna tonaliteta, enega samega originala ni.</p>' : '';
   if (s.my != null && s.my >= 0 && s.my !== k) D.innerHTML += `<div class="row"><span class="m grow">Poješ v ${KEYS[s.my].full}u.</span><button class="b" data-sing>Igraj v njem</button></div>`;
   D.querySelector('[data-sing]')?.addEventListener('click', e => { e.stopPropagation(); setKey(s.my); });
+  $('p-nau').innerHTML = `${ic('vaja')}<span>Nauči se<small>${esc(where(s) || 'iz akordov ali posnetka')}</small></span>${ic('desno')}`;
   for (const b of $('p-tabs').children) b.setAttribute('aria-selected', b.dataset.p === tab);
   for (const x of ['posn', 'akordi', 'uci', 'moje']) $('p-' + x).hidden = tab !== x;
   if (tab === 'posn') videos(s); else if (tab === 'akordi') renderChords($('p-akordi'), s, k); else if (tab === 'uci') learn($('p-uci'), s, full); else own(s, full);
@@ -83,7 +87,7 @@ function clicks(e) {
   else if (d.best) put(s.id, { best: s.best === d.best ? '' : d.best });
   else if (d.hide) { const un = hideVid(s.id, d.hide); if (tube.id === d.hide) tube.close(); shown = ''; draw(); toast('Posnetek odstranjen.', () => { un(); shown = ''; draw(); }); }
   else if (d.c) control(d.c);
-  else if (d.ear) hear(); else if (d.vaja) go('vaja', { p: d.vaja });
+  else if (d.ear) hear(); else if (d.vaja) go('vaja', { p: d.vaja }); else if (d.note) papers(d.note); else if (d.vad) go('uci', { id: s.id, v: 'vid', video: d.vad }); else if ('dat' in d) transcribe();
 }
 // Zanka in hitrost: prvi dotik označi začetek, drugi konec, tretji jo izklopi
 let mark = null;
@@ -103,12 +107,18 @@ function control(c) {
 }
 // Gemini posluša izvedbo
 function ear(v) {
-  const s = current(), a = s.ear?.[v.i]; if (v.o) { $('p-ear').innerHTML = ''; return; }
-  $('p-ear').innerHTML = a ? `<div class="kart"><h3>${esc(a.style ? a.style[0].toUpperCase() + a.style.slice(1) : 'Leva roka')}</h3><p>${esc(a.left)}</p>${a.right ? `<p class="m">${esc(a.right)}</p>` : ''}${a.try ? `<p>${esc(a.try)}</p>` : ''}<div class="row">${a.p ? `<button class="b k" data-vaja="${a.p}">Vadi: ${esc(pattern(a.p).n)}</button>` : ''}<span class="m">Opisal Gemini, preveri z ušesi.</span></div></div>` : `<div class="row"><button class="b" data-ear="1">${ic('val')}Kaj dela leva roka?</button></div>`;
+  const s = current(), a = s.ear?.[v.i], N = `<button class="b" data-vad="${v.i}">${ic('vaja')}Nauči se po tej izvedbi</button><button class="b" data-note="${v.i}">${ic('nota')}Note te izvedbe</button>`; if (v.o) { $('p-ear').innerHTML = ''; return; }
+  $('p-ear').innerHTML = a ? `<div class="kart"><h3>${esc(a.style ? a.style[0].toUpperCase() + a.style.slice(1) : 'Leva roka')}</h3><p>${esc(a.left)}</p>${a.right ? `<p class="m">${esc(a.right)}</p>` : ''}${a.try ? `<p>${esc(a.try)}</p>` : ''}<div class="row">${a.p ? `<button class="b k" data-vaja="${a.p}">Vadi: ${esc(pattern(a.p).n)}</button>` : ''}<span class="m">Opisal Gemini, preveri z ušesi.</span></div></div><div class="row">${N}</div><div id="p-sh"></div>` : `<div class="row">${N}<button class="b" data-ear="1">${ic('val')}Kaj dela leva roka?</button></div><div id="p-sh"></div>`;
 }
 async function hear() {
   const s = current(), v = vids(s).find(x => x.i === tube.id); if (!v) return; const E = $('p-ear'), B = E.querySelector('button'); B.disabled = true; B.lastChild.textContent = 'Gemini posluša …';
   try { const a = await listen(v, s); put(s.id, { ear: { ...song(s.id).ear, [v.i]: a } }, true); if (view === s.id && tube.id === v.i) ear(v); } catch (e) { if (view === s.id) { say(e.message); ear(v); } }
+}
+// Točne note te izvedbe: najprej tiste, ki jih je objavil pianist; iz datoteke pa jih napiše aplikacija
+async function papers(i) {
+  const s = current(), v = vids(s).find(x => x.i === i), can = canSearch(); let L = [], why = can ? '' : 'Ko je YouTube povezan, pogledam v opis posnetka.'; $('p-sh').innerHTML = '<p class="m" role="status" style="margin-top:12px">Gledam v opis posnetka …</p>';
+  if (can) try { L = await sheets(i); why = L.length ? '' : 'V opisu tega posnetka ni povezave do not.'; } catch (e) { why = e.message; } const E = $('p-sh'); if (!E || view !== s.id) return;
+  E.innerHTML = `<div class="kart"><h3>${L.length ? 'Note, ki jih je objavil pianist' : 'Note te izvedbe'}</h3>${why ? `<p class="m">${esc(why)}</p>` : ''}<div class="row">${L.map(x => `<a class="b w" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">${ic('ven')}${esc(x.h)}</a>`).join('')}<a class="b" href="${esc(lookup(v, s))}" target="_blank" rel="noopener noreferrer">Poišči na spletu</a></div><p class="m" style="margin-top:12px">Zvoka z YouTuba aplikacija ne sme jemati. Če imaš izvedbo kot zvočno datoteko, pa napiše note sama, ton za tonom.</p><div class="row"><button class="b" data-dat>Izberi datoteko</button></div></div>`;
 }
 async function find() {
   const s = current(), ask = () => connect('Potem aplikacija sama najde najboljše klavirske izvedbe te pesmi.', find); if (!canSearch()) return ask(); say('Iščem najboljše izvedbe …', 'find'); shown = '';

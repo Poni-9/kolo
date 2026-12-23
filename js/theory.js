@@ -36,11 +36,12 @@ export function parseKey(text) {
   return mod({ c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()] + acc, 12) + (min ? 12 : 0);
 }
 
-const flatKey = k => { const K = KEYS[k]; return K.scale.some(n => /^(Es|As|B|Des|Ges|Ces)$/.test(n)) || (K.acc === 0 && K.mol); };
+const flatKey = k => KEYS[k].scale.some(n => /^(Es|As|B|Des|Ges|Ces)$/.test(n));
 export function noteName(pc, k = 0) {
   pc = mod(pc, 12);
-  const own = KEYS[k].scale.find(n => PC[n.toLowerCase()] === pc);
-  return own || (flatKey(k) || (k === 0 && pc === 10) ? FLAT : SHARP)[pc];
+  const K = KEYS[k], own = K.scale.find(n => PC[n.toLowerCase()] === pc); if (own) return own;
+  if (K.mol) return (mod(pc - K.pc, 12) === 1 ? FLAT : SHARP)[pc]; // v molu so zunanji toni zvišani (vodilni ton, dominante), le druga stopnja je znižana
+  return (flatKey(k) || (k === 0 && pc === 10) ? FLAT : SHARP)[pc];
 }
 
 // ---------- Akordi ----------

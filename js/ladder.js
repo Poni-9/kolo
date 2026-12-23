@@ -6,17 +6,20 @@ import { STEPS, LEFT, RIGHT, sk, climb, taskNow, taskText, otherTask } from './s
 import { rates } from './trainer.js';
 import { setKey } from './home.js';
 import { arrange } from './brain.js';
+import { lessonFor } from './learn.js';
 import { ic, go, toast } from './ui.js';
 
 // Vzorec in tehnika za to pesem: s tvoje stopnje, prednost ima tisto, kar že gre; pri isti pesmi ostane isto
 const steady = (L, g, s) => { const A = L.filter(x => x.lv <= Math.max(2, stage()) && x.lv > 1 && (g === 'd' || (s.ch?.m === 3) === (x.beats === 3))), K = A.filter(x => sk(g + ':' + x.id).l > 1), P = K.length ? K : A.length ? A : L; let h = 7; for (const c of s.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return P[h % P.length]; };
 // Sosednja tonaliteta po kvintnem krogu, vsakič druga
-const near = s => { const k = s.k >= 0 ? s.k : S.dev.ck, i = FIFTHS.indexOf(k % 12), n = s.nk || 0, d = [1, -1, 2, -2, 3, -3, 6][n % 7]; return FIFTHS[mod(i + d, 12)] + (k > 11 ? 12 : 0); };
+export const near = s => { const k = s.k >= 0 ? s.k : S.dev.ck, i = FIFTHS.indexOf(k % 12), n = s.nk || 0, d = [1, -1, 2, -2, 3, -3, 6][n % 7]; return FIFTHS[mod(i + d, 12)] + (k > 11 ? 12 : 0); };
 // Najbližja lahka tonaliteta, kadar ima original veliko predznakov
 const easier = k => KEYS.filter(x => x.mol === KEYS[k].mol && x.acc < 2).sort((a, b) => far(a.i, k) - far(b.i, k))[0].i, far = (a, b) => Math.min(mod(a - b, 12), mod(b - a, 12));
 const where = k => `${KEYS[k].n}-${KEYS[k].mol ? 'molu' : 'duru'}`;
 export function guide(s, i) {
   const o = s.k >= 0 ? s.k : S.dev.ck, P = i === 4 ? steady(LEFT, 'l', s) : null, T = i === 5 ? steady(RIGHT, 'd', s) : null, K = i === 6 ? near(s) : o;
+  // Katera stopnja vadnice pokaže ta korak
+  const show = lessonFor(s, i, K) ? [['uci', ['Odpri vadnico', 'Vadnica: bas in akordi', 'Vadnica: samo leva', 'Vadnica: cela pesem', 'Vadnica: nova leva', 'Vadnica: polna desna', `Vadnica v ${KEYS[K].full}u`][i]]] : [];
   const light = i < 4 && stage() < 3 && s.k >= 0 && KEYS[o].acc > 3 ? [['dur', `Lažje v ${KEYS[easier(o)].full}u`, easier(o)]] : [];
   const orig = vids(s).some(v => v.o), G = [
     { t: `Zavrti ${orig ? 'izvirnik' : 'posnetek'}, nato melodijo z desno poišči na uho v ${where(o)}. Ena fraza, ustavi, zapoj, zaigraj.`, g: 'Kitica in refren z desno roko.', a: [...(orig ? [['orig', 'Izvirnik']] : []), ...(piano(s).length || !orig ? [['posn', orig ? 'Na klavirju' : 'Posnetek']] : []), ['dur', `Igraj v ${KEYS[o].full}u`]] },
@@ -27,13 +30,14 @@ export function guide(s, i) {
     { t: `Kitica ostane preprosta, refren zaigraj ${T?.v}.`, g: 'Refren zveni večji od kitice.', a: [['desna', 'Pokaži mi', T?.id]] },
     { t: `Zaigraj jo v ${where(K)}. Misli v stopnjah, ne v črkah.`, g: 'Cela pesem v novi tonaliteti.', a: [['dur', `Igraj v ${KEYS[K].full}u`, K], ['akordi', 'Akordi']] },
     { t: 'Miren uvod, preprosta kitica, velik refren, tih konec. Ena stvar naj bo taka, kot je ni na nobenem posnetku.', g: 'Posnetek, ki bi ga pokazal prijatelju.', a: [['snemaj', 'Posnemi se'], ['ideja', 'Daj mi idejo']] },
-  ][i]; return { ...G, a: [...G.a, ...light] };
+  ][i]; return { ...G, a: [...show, ...G.a, ...light] };
 }
 export const card = (s, i, rate = true) => { const x = guide(s, i); return `<p>${x.t}</p><p class="m">Cilj: ${x.g[0].toLowerCase() + x.g.slice(1)}</p>${i === 7 && s.idea ? `<div class="kart ideja">${s.idea.map(([d, t]) => `<p><b>${esc(d)}:</b> ${esc(t)}</p>`).join('')}<p class="m">Predlagal Gemini.</p></div>` : ''}<div class="row">${x.a.map(([a, n, v]) => `<button class="b" data-do="${a}"${v != null ? ` data-v="${v}"` : ''}>${n}</button>`).join('')}</div>${rate ? `<div class="ocena"><span>Kako gre?</span>${rates()}</div>` : ''}`; };
 // Orodja korakov
 export async function act(b, id) {
   const s = song(id), a = b.dataset.do, v = b.dataset.v; dev({ cs: id });
-  if (a === 'orig') go('pesem', { id, tab: 'posn', play: 'o' });
+  if (a === 'uci') { const i = b.closest('.kor') ? open : Math.min(7, step(s)); go('uci', { id, ...lessonFor(s, i, near(s)) }); }
+  else if (a === 'orig') go('pesem', { id, tab: 'posn', play: 'o' });
   else if (a === 'posn') { if (!piano(s).length) return go('pesem', { id, tab: 'posn' }); go('pesem', { id, tab: 'posn', play: 1 }); }
   else if (a === 'akordi') { if (s.k >= 0 && step(s) < 6) setKey(s.k); go('pesem', { id, tab: 'akordi' }); }
   else if (a === 'sprem' || a === 'leva') { dev({ pat: a === 'leva' ? v : 'kvinta' }); if (s.k >= 0) setKey(s.k); go('pesem', { id, tab: 'akordi', band: 1 }); }

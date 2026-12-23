@@ -8,6 +8,7 @@ import { canSearch, info } from './tube.js';
 import { yid } from './store.js';
 import * as voice from './voice.js';
 import { connect } from './songpage.js';
+import { transcribe } from './learn.js';
 
 const IDEAS = ['5 lahkih bengerjev', '5 rock bengerjev', '10 slovenskih popevk', '5 božičnih', '5 filmskih tem', '5 jazz standardov', '5 iz 80. let'];
 let got = [], job = 0, busy = false;
@@ -16,6 +17,7 @@ const row = id => { const s = song(id); return s ? `<div class="li"><button clas
 const draw = () => { $('d-list').innerHTML = got.map(row).join(''); };
 
 export function initAdd() {
+  $('d-not').onclick = () => transcribe();
   $('d-mk').innerHTML = '<option value="-1">Ne vem</option>' + ORDER.map(k => `<option value="${k.i}">${k.full}</option>`).join('');
   $('d-ideas').innerHTML = IDEAS.map(t => `<button data-t="${t}">${t}</button>`).join('');
   hook('dodaj', { enter(a) { if (!busy && !a) { got = []; draw(); say(''); } if (a?.text) { $('d-q').value = a.text; if (a.run) run(); } else if (matchMedia('(pointer:fine)').matches) setTimeout(() => $('d-q').focus(), 60); }, leave() { voice.stop(); } });

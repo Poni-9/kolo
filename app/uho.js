@@ -1,0 +1,1 @@
+registerProcessor("uho",class extends AudioWorkletProcessor{constructor(){super(),this.b=new Float32Array(1024),this.i=0}process([[s]]){if(s)for(let t of s)this.b[this.i++]=t,this.i===1024&&(this.port.postMessage(this.b.slice()),this.i=0);return!0}});

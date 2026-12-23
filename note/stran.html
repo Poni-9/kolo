@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<title>Note, Kolo pesmi</title>
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="slog.css">
+</head>
+<body data-v="zac">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-levo" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-desno" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-igraj" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+<symbol id="i-premor" viewBox="0 0 24 24"><path d="M7.5 6h3v12h-3zM13.5 6h3v12h-3z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-zanka" viewBox="0 0 24 24"><path d="M4 12a5 5 0 0 1 5-5h9M15 4l3 3-3 3M20 12a5 5 0 0 1-5 5H6M9 20l-3-3 3-3"/></symbol>
+<symbol id="i-gumbi" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></symbol>
+<symbol id="i-prenos" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+<symbol id="i-kos" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5"/></symbol>
+<symbol id="i-nota" viewBox="0 0 24 24"><path d="M10 17.5V5l7 2.5"/><circle cx="7.5" cy="17.5" r="2.5"/></symbol>
+</defs></svg>
+
+<main id="zac"><div class="in">
+ <div class="top"><a class="ic" href="./" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></a><h1 tabindex="-1">Note iz posnetka</h1></div>
+ <p class="m">Izberi posnetek klavirja. Aplikacija napiše note, ton za tonom tako, kot je bilo zaigrano.</p>
+ <div class="row"><label class="b w grow" id="z-lab"><input type="file" id="z-f" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.webm,.flac" class="sr">Izberi zvočno datoteko</label></div>
+ <p class="m" id="z-s" role="status"></p>
+ <div id="z-l"></div>
+</div></main>
+
+<main id="dela" hidden><div class="in">
+ <div class="top"><a class="ic" href="./" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></a><h1 id="d-t" tabindex="-1"></h1></div>
+ <div id="d-val"><canvas id="d-c" aria-hidden="true"></canvas><div id="d-in"></div><button class="roc" id="d-a" role="slider" aria-label="Začetek izseka"></button><button class="roc" id="d-b" role="slider" aria-label="Konec izseka"></button><i id="d-kaz"></i></div>
+ <div class="row sb"><button class="ic" id="d-play" aria-label="Predvajaj izsek"><svg class="i"><use href="#i-igraj"/></svg></button><span class="m" id="d-raz"></span></div>
+ <div class="row"><button class="b w grow" id="d-go">Napiši note</button></div>
+ <div id="d-pr" hidden><div class="mer" role="progressbar" aria-label="Napredek"><i></i></div><p id="d-kaj" role="status"></p><p class="m" id="d-cas"></p><div class="row"><button class="b" id="d-stop">Prekliči</button></div></div>
+ <p class="m" id="d-s"></p>
+</div></main>
+
+<main id="note" hidden>
+ <header id="gl"><a class="ic" href="./" aria-label="Nazaj na kolo"><svg class="i"><use href="#i-levo"/></svg></a><div class="grow"><h1 id="n-t" tabindex="-1"></h1><p class="m" id="n-b"></p></div><button class="b k" id="n-uci" hidden>Uči se</button><button class="ic" id="n-set" aria-label="Popravi zapis" aria-haspopup="dialog"><svg class="i"><use href="#i-gumbi"/></svg></button><button class="ic" id="n-out" aria-label="Shrani ali natisni" aria-haspopup="dialog"><svg class="i"><use href="#i-prenos"/></svg></button></header>
+ <div id="n-hint" hidden></div>
+ <div id="list" tabindex="0" aria-label="Note"></div>
+ <div id="ton" hidden></div>
+ <footer id="igra">
+  <input type="range" id="g-t" min="0" max="1000" value="0" aria-label="Mesto v posnetku">
+  <div id="g-r"><button id="g-src" aria-label="Kaj igra">Posnetek</button><button id="g-v" aria-label="Hitrost">1×</button><button id="g-p" aria-label="Predvajaj"><svg class="i"><use href="#i-igraj"/></svg></button><button id="g-z" aria-label="Zanka" aria-pressed="false"><svg class="i"><use href="#i-zanka"/></svg></button><span id="g-c">0:00</span></div>
+ </footer>
+</main>
+
+<div id="shade" hidden></div><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" hidden></div>
+<div id="toast" role="status" hidden></div>
+<audio id="zvok" preload="auto"></audio>
+<noscript><p style="padding:40px;color:#fff">Za note je potreben JavaScript.</p></noscript>
+<script type="module" src="stran.js"></script>
+</body>
+</html>

@@ -10,6 +10,7 @@ import { hearing, hushEar } from './hearing.js';
 import { drill, stopDrill } from './drill.js';
 import { trainer, stopTrainer, play, nivo } from './trainer.js';
 import { today, leaveToday, initToday, running } from './today.js';
+import { learning, where } from './learn.js';
 import { ALL, GROUPS, LEVEL, STAGES, progress as path, sk } from './skills.js';
 import { $, ic, hook, toast, go, plural, alone } from './ui.js';
 
@@ -73,8 +74,8 @@ function days() {
 }
 function progress() {
   const L = S.log, n = Array(24).fill(0); for (const [, , k] of L) n[k]++; const week = L.filter(x => x[0] > Date.now() - 6048e5), P = path(), know = songs().filter(s => step(s) > 3), R = ring(n);
-  const few = KEYS.filter(k => !S.set.keys || S.set.keys.includes(k.i)).sort((a, b) => n[a.i] - n[b.i]).slice(0, 3), top = [...mine()].filter(s => s.pl).sort((a, b) => b.pl - a.pl).slice(0, 5), dn = new Set(week.map(x => new Date(x[0]).toDateString())).size, seen = ALL.filter(x => sk(x.k).l);
-  $('v-nap').innerHTML = `<div class="kart"><h3>${P.n}. stopnja: ${STAGES[P.n - 1][0]}</h3><p>${know.length ? `Znaš ${know.length} ${plural(know.length, 'pesem', 'pesmi', 'pesmi', 'pesmi')}: ${know.slice(0, 6).map(s => esc(s.t)).join(', ')}${know.length > 6 ? ' …' : '.'}` : 'Ko pri kakšni pesmi prideš čez prve štiri korake, šteje, da jo znaš.'}</p><div class="row"><button class="b" id="n-pot">Današnja vaja</button></div></div>${days()}
+  const few = KEYS.filter(k => !S.set.keys || S.set.keys.includes(k.i)).sort((a, b) => n[a.i] - n[b.i]).slice(0, 3), top = [...mine()].filter(s => s.pl).sort((a, b) => b.pl - a.pl).slice(0, 5), dn = new Set(week.map(x => new Date(x[0]).toDateString())).size, V = learning().slice(0, 8), seen = ALL.filter(x => sk(x.k).l);
+  $('v-nap').innerHTML = `<div class="kart"><h3>${P.n}. stopnja: ${STAGES[P.n - 1][0]}</h3><p>${know.length ? `Znaš ${know.length} ${plural(know.length, 'pesem', 'pesmi', 'pesmi', 'pesmi')}: ${know.slice(0, 6).map(s => esc(s.t)).join(', ')}${know.length > 6 ? ' …' : '.'}` : 'Ko pri kakšni pesmi prideš čez prve štiri korake, šteje, da jo znaš.'}</p><div class="row"><button class="b" id="n-pot">Današnja vaja</button></div></div>${days()}${V.length ? `<div class="sek"><h2>Vadnice</h2>${V.map(s => `<button class="vz" data-ucis="${esc(s.id)}"><b>${esc(s.t)}</b><span class="m">${esc(where(s))}</span></button>`).join('')}</div>` : ''}
    <div class="sek"><h2>Tehnike</h2>${seen.length ? '' : '<p class="m">Nobene še nisi vadil. Ocena po vaji pokaže, kako trdna je.</p>'}${Object.entries(GROUPS).map(([g, [name, X]]) => `<h3 class="podn">${name}</h3><div class="tehnike">${X.map(x => { const l = sk(g + ':' + x.id).l; return `<button data-tt="${g}:${x.id}" aria-label="${x.n}: ${LEVEL[l]}" class="${x.lv > P.n && !l ? 'dalec' : ''}"><span>${x.n}</span>${nivo(l)}</button>`; }).join('')}</div>`).join('')}</div>
    <div class="sek"><h2>Tonalitete</h2>${L.length ? `<svg class="krog" viewBox="-152 -152 304 304" role="img" aria-label="Kolikokrat si igral v posamezni tonaliteti">${R(100, 150, false)}${R(56, 98, true)}<text y="-7" fill="#f1eee6" style="font-size:26px">${L.length}</text><text y="15" fill="#aaa79f" style="font:500 11px Kolo">${plural(L.length, 'igranje', 'igranji', 'igranja', 'igranj')}</text></svg>
     <p class="m" style="text-align:center;margin-top:10px">Kvintni krog: zunaj dur, znotraj njegov vzporedni mol.</p>
@@ -82,6 +83,6 @@ function progress() {
     ${top.length ? `<h3 class="podn">Največkrat odigrane</h3>${top.map(s => `<button class="vz" data-go="pesem" data-id="${esc(s.id)}"><b>${esc(s.t)}</b><span class="m">${s.pl}×</span></button>`).join('')}` : ''}`
     : '<p class="m">Zavrti kolo in zaigraj. Šteje vsak izid, pri katerem ostaneš vsaj 25 sekund. Tu boš videl, katere tonalitete igraš in katerim se izogibaš.</p><div class="row"><button class="b w" data-go="kolo">Na kolo</button></div>'}</div>`;
   $('n-few')?.addEventListener('click', () => { setKey(few[0].i); go('kolo'); }); $('n-pot').onclick = () => { tab = 'pot'; draw(); $('vaja').scrollTop = 0; };
-  $('v-nap').onclick = e => { const b = e.target.closest('[data-tt]'); if (!b) return; const [g, id] = b.dataset.tt.split(':'); go('vaja', { [g === 'l' ? 'p' : g]: id }); };
+  $('v-nap').onclick = e => { const u = e.target.closest('[data-ucis]'); if (u) return go('uci', { id: u.dataset.ucis }); const b = e.target.closest('[data-tt]'); if (!b) return; const [g, id] = b.dataset.tt.split(':'); go('vaja', { [g === 'l' ? 'p' : g]: id }); };
 }
 

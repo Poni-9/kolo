@@ -45,12 +45,12 @@ export function nextSkill(skip = []) {
   return ((n % 3 === 2 && old[0]) || (open < 2 && fresh) || learn[0] || (open < 3 && fresh) || old[0] || [...A].sort(soon)[0]).k;
 }
 // Naslednja pesem: izmenjujeta se največ dve, ki se ju učiš. Nova je lahka in znana, tvoje s kolesa imajo prednost.
-export function nextSong(skip = []) {
+export function nextSong(skip = [], bonus = () => 0) {
   const L = songs().filter(s => step(s) < 4 && !skip.includes(s.id)), open = L.filter(s => s.lt).sort((a, b) => a.lt - b.lt);
   if (open.length > 1 || (open.length && step(open[0]) < 2)) return open[0].id;
   const no = new Set(S.uc.no), n = stage(), xmas = [11, 0].includes(new Date().getMonth()) && new Date().getDate() < 28, C = L.filter(s => !no.has(s.id) && ease(s) <= n && (s.on || s.c !== 'Božične' || xmas));
   const even = n > 1 && songs().filter(s => s.lt).length % 2; // od druge stopnje naprej se lažje in nove težavnosti menjujejo
-  const score = s => (even && ease(s) === n ? 4 : 0) + (s.on ? 4 : 0) + (s.fav ? 3 : 0) + (s.st === 'u' ? 2 : 0) + (s.hit || 6) - (n - ease(s)) * 0.8; return (C.sort((a, b) => score(b) - score(a))[0] || L.filter(s => s.on).sort((a, b) => ease(a) - ease(b))[0])?.id || null;
+  const score = s => bonus(s) + (even && ease(s) === n ? 4 : 0) + (s.on ? 4 : 0) + (s.fav ? 3 : 0) + (s.st === 'u' ? 2 : 0) + (s.hit || 6) - (n - ease(s)) * 0.8; return (C.sort((a, b) => score(b) - score(a))[0] || L.filter(s => s.on).sort((a, b) => ease(a) - ease(b))[0])?.id || null;
 }
 
 // ---------- Koraki pesmi: s prvimi štirimi jo znaš, z drugimi štirimi je tvoja ----------

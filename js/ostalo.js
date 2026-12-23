@@ -10,6 +10,7 @@ import { initRadio } from './radio.js';
 import { initPractice } from './practice.js';
 import { initSettings, runScan, VERSION } from './settings.js';
 import { initSync } from './sync.js';
+import { initLearn } from './learn.js';
 import { checkKeys, news, tidyUp, moreSongs, ready } from './finder.js';
 import { canSearch } from './tube.js';
 import { used } from './gemini.js';
@@ -33,7 +34,6 @@ import * as addpage from './addpage.js';
 import * as voice from './voice.js';
 import * as hearing from './hearing.js';
 import * as right from './right.js';
-import * as staff from './staff.js';
 import * as trainer from './trainer.js';
 import * as today from './today.js';
 import * as ladder from './ladder.js';
@@ -41,16 +41,27 @@ import * as drill from './drill.js';
 import * as measure from './measure.js';
 import * as sets from './sets.js';
 import * as coach from './coach.js';
+import * as material from './material.js';
+import * as lesson from './lesson.js';
+import * as learn from './learn.js';
+import * as listen from './listen.js';
+import * as fall from './fall.js';
+import * as fingers from './fingers.js';
+import * as scores from './scores.js';
+import * as watch from './watch.js';
 
-Object.assign(globalThis.KOLO, { finder, tube, brain, gemini, rank, radio, player, songpage, settings, sync, ear, band, chords, practice, recorder, list, addpage, voice, hearing, right, staff, trainer, today, ladder, drill, measure, sets, coach }); // za preizkuse
+Object.assign(globalThis.KOLO, { finder, tube, brain, gemini, rank, radio, player, songpage, settings, sync, ear, band, chords, practice, recorder, list, addpage, voice, hearing, right, trainer, today, ladder, drill, measure, sets, coach, material, lesson, learn, listen, fall, fingers, scores, watch }); // za preizkuse
 attach(PERF, CHARTS);
-initSong(); initList(); initAdd(); initRadio(); initPractice(); initSettings(); initSync();
+initSong(); initList(); initAdd(); initRadio(); initPractice(); initSettings(); initSync(); initLearn();
 replay(); // stran, ki si jo odprl, še preden je bila pripravljena
 const dot = () => $('nav').querySelector('[data-go=poslusaj]').classList.toggle('nov', news().length > 0); dot(); onChange(dot);
 
 // Bližnjice z ikone in deljenje iz YouTuba (Deli, Kolo pesmi)
-{ const q = new URLSearchParams(location.search), t = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join(' '), p = q.get('odpri'), keep = q.has('preizkus') ? '?preizkus' : '';
-  if (t || p) history.replaceState(null, '', location.pathname + keep); if (t) go('dodaj', { text: (t.match(/https?:\/\/\S+/) || [t])[0], run: true }); else if (['poslusaj', 'dodaj', 'pesmi', 'vaja', 'nastavitve'].includes(p)) go(p); }
+{ const q = new URLSearchParams(location.search), t = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join(' '), p = q.get('odpri'), l = q.get('uci'), keep = q.has('preizkus') ? '?preizkus' : '';
+  if (t || p || l) history.replaceState(null, '', location.pathname + keep); if (l) go('uci', { n: l }); else if (t) go('dodaj', { text: (t.match(/https?:\/\/\S+/) || [t])[0], run: true }); else if (['poslusaj', 'dodaj', 'pesmi', 'vaja', 'uci', 'nastavitve'].includes(p)) go(p); }
+
+// Z note.html se vrneš naravnost v vadnico tega posnetka; naročilo počaka v seji, da v zgodovini ne nastane nova stran
+{ const f = () => { let n = ''; try { n = sessionStorage.getItem('kolo-uci'); sessionStorage.removeItem('kolo-uci'); } catch {} if (n) go('uci', { n }); }; f(); addEventListener('pageshow', e => e.persisted && f()); }
 
 // Delo v ozadju: varčno, nikoli med vrtenjem, in samo, ko je kaj narediti
 let busy = false;
