@@ -6,7 +6,7 @@ import { canSearch, signed, until, signIn, prepare, playlist, granted, testTube,
 import { canSync, syncDevices } from './sync.js';
 import { scan, checkKeys } from './finder.js';
 
-export const VERSION = '4.0.0';
+export const VERSION = '4.0.1';
 let install = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; if (page() === 'nastavitve') draw(); });
 // Ključ, ki ga že imaš v svojih drugih aplikacijah na isti strani
 function other() { const g = (k, f) => { try { return f(localStorage.getItem(k)) || ''; } catch { return ''; } }, J = x => JSON.parse(x || '{}') || {}; for (const [n, v] of [['Šaha 2000', g('sah2000', x => J(x).gemKey)], ['Pesmi za mašo', g('jub-gemini', x => J(x).key)], ['Ustnega trenerja', g('ustniTrener.geminiApiKey', x => x)]]) if (v && v !== S.dev.gkey) return [n, v]; return null; }

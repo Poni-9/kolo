@@ -53,10 +53,10 @@ $('d-go').onclick = async () => {
   au.pause(); const me = W, w = (W.w = new Worker(WORKER, { type: 'module' })), t0 = performance.now(); $('dela').classList.add('tece'); $('d-pr').hidden = false; $('d-s').hidden = true; const bar = p => { $('d-pr').querySelector('i').style.width = p * 100 + '%'; $('d-pr').querySelector('.mer').setAttribute('aria-valuenow', Math.round(p * 100)); }; bar(0); $('d-kaj').textContent = 'Pripravljam …'; $('d-cas').textContent = 'Stran naj ostane odprta.';
   navigator.wakeLock?.request('screen').then(l => (W === me && W.w ? (W.lock = l) : l.release())).catch(() => {}); const fail = m => { stopWork(); place(); $('d-s').textContent = m; };
   w.onerror = e => { e.preventDefault(); fail('Prepis se je ustavil. Morda je zmanjkalo pomnilnika, poskusi s krajšim izsekom.'); };
-  w.onmessage = async ({ data: m }) => {
+  let toni = false; w.onmessage = async ({ data: m }) => {
     if (W !== me) return; const L = W.b - W.a;
-    if (m.t === 'prenos') { bar(m.p); $('d-kaj').textContent = `Nalagam mrežo za prepoznavanje tonov, ${Math.round(m.p * 100)} %`; }
-    else if (m.t === 'prepis') { bar(m.p); $('d-kaj').textContent = `Prepisujem, ${Math.round(m.p * 100)} %`; if (m.p > 0.06 && m.s) $('d-cas').textContent = `Še približno ${mins(m.s / m.p * (1 - m.p))}. Stran naj ostane odprta.`; }
+    if (m.t === 'prenos') { if (toni) return void ($('d-kaj').textContent = 'Iščem dobe in takte …'); bar(m.p); $('d-kaj').textContent = `Nalagam mrežo za prepoznavanje tonov, ${Math.round(m.p * 100)} %`; }
+    else if (m.t === 'prepis') { bar(m.p); toni = m.p >= 0.94; $('d-kaj').textContent = toni ? 'Iščem dobe in takte …' : `Prepisujem, ${Math.round(m.p * 100)} %`; if (m.p > 0.06 && m.s) $('d-cas').textContent = `Še približno ${mins(m.s / m.p * (1 - m.p))}. Stran naj ostane odprta.`; }
     else if (m.t === 'napaka') fail(m.m);
     else if (m.t === 'prepisano') { const s = (performance.now() - t0) / 1000; store.set(SPEED, +(s / L).toFixed(3)); const n = { id: W.r.id, rid: W.r.id, s: W.r.s || '', t: W.r.n, by: '', a: W.a, d: L, at: Date.now(), v: 1, set: {}, ...m.r }; stopWork(); navigator.storage?.persist?.().catch(() => {}); try { await put(n); } catch (e) { toast(e.message); } show(n); }
   };
@@ -116,7 +116,7 @@ function change(old, msg) { save(); write(); if (msg) toast(msg, () => { n.set =
 // ---------- Popravi zapis ----------
 // Nazaj v aplikacijo: če si prišel od tam, korak nazaj, da v zgodovini ne nastajajo nove strani
 const HOME = './' + (TEST ? '?preizkus' : ''), came = document.referrer && new URL(document.referrer).pathname.replace(/index\.html$/, '') === new URL('./', location.href).pathname; for (const a of document.querySelectorAll('a[href="./"]')) { a.href = HOME; a.onclick = e => { if (came) { e.preventDefault(); history.back(); } }; }
-$('n-uci').onclick = () => { pause(); if (!came) return location.replace(HOME + (TEST ? '&' : '?') + 'uci=' + n.id); try { sessionStorage.setItem('kolo-uci', n.id); } catch {} history.back(); };
+$('n-uci').onclick = () => { pause(); let ok = came; if (ok) try { localStorage.setItem('kolo-uci', Date.now() + '|' + n.id); } catch { ok = false; } ok ? history.back() : location.replace(HOME + (TEST ? '&' : '?') + 'uci=' + n.id); };
 $('n-set').onclick = () => { if (!M) return; pause(); unselect(); settings(); };
 function settings() {
   const s = n.set, k = key(), mol = k > 11, K = KEYS.map((x, i) => [i, x.full]).filter(([i]) => (i > 11) === mol), base = M.keys[0][1], T = s.m ? (s.tri ? s.m * 3 + '/8' : s.m + '/4') : '', b = (g, L, on) => `<div class="vkup" data-g="${g}">${L.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(v) === String(on)}">${t}</button>`).join('')}</div>`, h = s.half || 1, bpm = M.tempo / h;

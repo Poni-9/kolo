@@ -60,8 +60,9 @@ const dot = () => $('nav').querySelector('[data-go=poslusaj]').classList.toggle(
 { const q = new URLSearchParams(location.search), t = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join(' '), p = q.get('odpri'), l = q.get('uci'), keep = q.has('preizkus') ? '?preizkus' : '';
   if (t || p || l) history.replaceState(null, '', location.pathname + keep); if (l) go('uci', { n: l }); else if (t) go('dodaj', { text: (t.match(/https?:\/\/\S+/) || [t])[0], run: true }); else if (['poslusaj', 'dodaj', 'pesmi', 'vaja', 'uci', 'nastavitve'].includes(p)) go(p); }
 
-// Z note.html se vrneš naravnost v vadnico tega posnetka; naročilo počaka v seji, da v zgodovini ne nastane nova stran
-{ const f = () => { let n = ''; try { n = sessionStorage.getItem('kolo-uci'); sessionStorage.removeItem('kolo-uci'); } catch {} if (n) go('uci', { n }); }; f(); addEventListener('pageshow', e => e.persisted && f()); }
+// Z note.html se vrneš naravnost v vadnico tega posnetka, brez nove strani v zgodovini. Naročilo gre prek shrambe naprave:
+// stran z notami je ločena (več jeder), zato to, kar zapiše v shrambo zavihka, sem ne pride
+{ const f = () => { let t = 0, n = ''; try { [t, n] = (localStorage.getItem('kolo-uci') || '').split('|'); if (n) localStorage.removeItem('kolo-uci'); } catch {} if (n && Math.abs(Date.now() - t) < 2e4) go('uci', { n }); }; f(); addEventListener('pageshow', e => { if (e.persisted) for (const d of [0, 80, 400, 1200]) setTimeout(f, d); }); }
 
 // Delo v ozadju: varčno, nikoli med vrtenjem, in samo, ko je kaj narediti
 let busy = false;
