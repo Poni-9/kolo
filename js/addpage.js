@@ -1,5 +1,5 @@
 // Dodaj: naslovi, želja z besedami, glas ali YouTube povezave
-import { S, song, songs, mine, gone, same, add, putOn, put, addVids, piano, esc, mix, onChange, norm } from './store.js';
+import { S, song, songs, mine, gone, same, add, putOn, put, addVids, piano, esc, mix, onChange, norm, easy } from './store.js';
 import { KEYS, ORDER } from './theory.js';
 import { $, ic, hook, page, toast, songsN } from './ui.js';
 import { wish } from './brain.js';
@@ -9,7 +9,7 @@ import { yid } from './store.js';
 import * as voice from './voice.js';
 import { connect } from './songpage.js';
 
-const IDEAS = ['5 rock bengerjev', '10 slovenskih popevk', '5 božičnih', '5 filmskih tem', '5 jazz standardov', '5 iz 80. let'];
+const IDEAS = ['5 lahkih bengerjev', '5 rock bengerjev', '10 slovenskih popevk', '5 božičnih', '5 filmskih tem', '5 jazz standardov', '5 iz 80. let'];
 let got = [], job = 0, busy = false;
 const say = t => { $('d-s').textContent = t; $('d-link').hidden = true; };
 const row = id => { const s = song(id); return s ? `<div class="li"><button class="t" role="checkbox" aria-checked="${!!s.on}" data-id="${esc(id)}"><span class="ck">${ic('kljukica')}</span><span><b>${esc(s.t)}</b><span class="m">${esc(s.b)}${piano(s).length ? '' : (s.b ? ', ' : '') + 'brez posnetka'}</span></span></button><span class="kk">${s.k >= 0 ? KEYS[s.k].n : ''}</span><button class="ic" data-go="pesem" data-id="${esc(id)}" aria-label="Odpri ${esc(s.t)}">${ic('desno')}</button></div>` : ''; };
@@ -36,7 +36,7 @@ export function initAdd() {
 const KIND = [[/slovens|popevk|domač/, ['Slovenske']], [/bo[zž]i[cč]/, ['Božične']], [/disney|risan/, ['Disney']], [/film|serij/, ['Filmske']], [/rock|metal|rok\b/, ['Rock']], [/jazz|swing|d[zž]ez/, ['Jazz']], [/klasi[kč]/, ['Klasika']], [/ve[cč]n|star|evergreen|60|70|80/, ['Večne']], [/pop\b|nov/, ['Pop']]];
 function local(q) {
   const k = KIND.find(([r]) => r.test(q.toLowerCase()))?.[1], n = Math.min(40, +(q.match(/\d+/)?.[0]) || 5); if (!k && !/bengerj|pesmi|pesem|komad|hit/i.test(q)) return null;
-  return mix(songs().filter(s => !s.on && piano(s).length + (k?.[0] === 'Slovenske' ? 1 : 0) && (!k || k.includes(s.c)))).slice(0, n);
+  const light = /lahk|enostavn|prepros/i.test(q); return mix(songs().filter(s => !s.on && (!light || easy(s)) && piano(s).length + (k?.[0] === 'Slovenske' ? 1 : 0) && (!k || k.includes(s.c)))).slice(0, n);
 }
 const DESC = /\d|\b(nekaj|par|kak[sš]n\w*|pesmi|komad\w*|bengerj\w*|popevk\w*|balad\w*|hit[eiov]*|glasb\w*|dodaj|daj|ho[cč]em|rad|podobn\w*|najbolj\w*)\b/i;
 async function run(audio) {
@@ -44,7 +44,7 @@ async function run(audio) {
   busy = true; const me = ++job; got = []; draw(); $('d-go').disabled = true; $('d-mic').disabled = true; let fresh = [];
   try {
     if (!audio && /youtu\.?be/i.test(q)) {
-      say('Gledam, kaj je na povezavi …'); for (const x of await fromLinks(q)) { const h = same(x.t, x.b) || same(x.t, x.b, gone()), id = h ? h.id : add({ t: x.t, b: x.b, c: x.c, k: x.k, ks: x.ks }); putOn(id); put(id, { hid: (song(id).hid || []).filter(i => i !== x.v.i) }); addVids(id, [x.v]); if (!x.v.o) put(id, { best: x.v.i }); got.push(id); }
+      say('Gledam, kaj je na povezavi …'); for (const x of await fromLinks(q)) { const h = same(x.t, x.b) || same(x.t, x.b, gone()), id = h ? h.id : add({ t: x.t, b: x.b, c: x.c, k: x.k, ks: x.ks, ...(x.e ? { e: x.e } : {}) }); putOn(id); put(id, { hid: (song(id).hid || []).filter(i => i !== x.v.i) }); addVids(id, [x.v]); if (!x.v.o) put(id, { best: x.v.i }); got.push(id); }
     } else {
       const parts = q.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean), hits = audio ? [] : parts.map(p => { const [t, b] = p.split(/\s[-–—]\s/); return same(p) || (b && (same(t, b) || same(b, t))) || same(p, '', gone()); });
       if (hits.length && hits.every(Boolean)) got = [...new Set(hits.map(h => h.id))];

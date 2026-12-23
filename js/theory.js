@@ -101,7 +101,8 @@ export function moveChord(c, from, to) {
     }
     if (d === 7 && !B.mol && isMin(c.q)) q = /7/.test(c.q) ? '7' : '';
   }
-  const mb = bass < 0 ? -1 : mod(B.pc + ((map[bass] || [bass])[0]), 12);
+  // Peta stopnja z vodilnim tonom v basu ga obdrži (G/H v C-duru ostane G/H tudi v c-molu)
+  const lead = d === 7 && (B.mol ? bass === 11 && !isMin(c.q) : bass === 10 && isMin(c.q)), mb = bass < 0 ? -1 : mod(B.pc + (lead ? 11 : (map[bass] || [bass])[0]), 12);
   return { r: mod(B.pc + r, 12), q, b: mb };
 }
 const ROMAN = ['I', '♭II', 'II', '♭III', 'III', 'IV', '♯IV', 'V', '♭VI', 'VI', '♭VII', 'VII'];

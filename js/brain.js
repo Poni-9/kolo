@@ -1,5 +1,5 @@
 // Kaj vprašati Gemini in kako razumeti odgovor. Vse gre v paketih, da brezplačni klici zadoščajo.
-import { S, song, songs, mine, sugs, gone, cats, CATS, same, norm } from './store.js';
+import { S, song, songs, mine, sugs, gone, cats, CATS, same, norm, stage, step } from './store.js';
 import { parseKey, parseChord, KEYS } from './theory.js';
 import { ask } from './gemini.js';
 import { PATTERNS } from './patterns.js';
@@ -12,6 +12,7 @@ const WHO = 'Pomagaš slovenskemu pianistu, ki igra po posluhu in improvizira. V
 const TASTE = 'Dobra izvedba je živ pianist, ki pesem igra po svoje: improvizacija, bogata leva roka, stride, ragtime, boogie, jazz, gospel ali velika balada, z energijo in vau učinkom. Slabe so vadnice, Synthesia, karaoke, poenostavljene in otroške izvedbe, uspavanke in glasba za ozadje.';
 const BANG = 'Hoče BENGERJE: komade, ki jih vsi prepoznajo v prvih treh sekundah, z močnim refrenom ali rifom, ob katerih ljudje v sobi dvignejo glavo in zapojejo zraven, in ki na klavirju z močno levo roko zvenijo hudo. Brez dolgočasnih, povprečnih in manj znanih pesmi. Balada samo, če je legendarna in ima velik vrhunec.';
 const KEYQ = 'key: izvirna tonaliteta najbolj znanega posnetka v angleškem zapisu, npr. "Ab major" ali "F# minor". Če nisi prepričan, "".';
+const LVLQ = 'lvl: 1 do 5, kako zahtevna je po posluhu, z melodijo v desni in preprosto levo (1: do pet akordov in spevna melodija, 3: več menjav ali hitrejši ritem, 5: virtuozna).';
 const catq = () => 'cat: ena od: ' + [...new Set([...CATS, ...cats().map(c => c[0]).filter(c => c !== 'Moje')])].join(', ') + '.';
 
 const line = L => L.map(s => s.t + (s.b ? ' (' + s.b + ')' : '')).join('; ');
@@ -26,13 +27,13 @@ export function cat(x) {
   const n = norm(x), own = cats().map(c => c[0]).find(c => norm(c) === n) || CATS.find(c => norm(c) === n); if (own) return own;
   return /christ|bozic/.test(n) ? 'Božične' : /film|movie|musical|sound/.test(n) ? 'Filmske' : /slov|narod/.test(n) ? 'Slovenske' : /rock|metal/.test(n) ? 'Rock' : /jazz|swing|blues/.test(n) ? 'Jazz' : /klas|class/.test(n) ? 'Klasika' : /ever|vecn|oldie/.test(n) ? 'Večne' : 'Pop';
 }
-const clean = x => ({ t: String(x.title || '').trim().slice(0, 90), b: String(x.by || '').trim().slice(0, 70), c: cat(x.cat), k: parseKey(x.key), ks: parseKey(x.key) < 0 ? '' : 'g', ...(x.why ? { why: String(x.why).trim().replace(/\.$/, '').slice(0, 70) } : {}) });
+const clean = x => ({ t: String(x.title || '').trim().slice(0, 90), b: String(x.by || '').trim().slice(0, 70), c: cat(x.cat), k: parseKey(x.key), ks: parseKey(x.key) < 0 ? '' : 'g', ...(+x.lvl >= 1 && +x.lvl <= 5 ? { e: Math.round(+x.lvl) } : {}), ...(x.why ? { why: String(x.why).trim().replace(/\.$/, '').slice(0, 70) } : {}) });
 
 // Novi bengerji za poslušanje: en klic, veliko pesmi
 export async function suggest({ n = 20, wish = '' } = {}) {
   const r = await ask({
-    text: `${WHO}\nIšče nove komade za svoj repertoar.\n${BANG}\n${wish ? `Tokrat hoče: ${wish}. To ima prednost pred vsem drugim.\n` : 'Mešaj zvrsti, obdobja in jezike, vmes naj bo tudi kakšna slovenska ali balkanska.\n'}Všeč so mu: ${liked() || 'znane, spevne pesmi'}.\n${nope()}Teh ne predlagaj, ker jih že ima: ${[...songs(), ...sugs()].map(s => s.t).join('; ')}.\nVrni ${n} različnih resničnih pesmi. by: izvajalec, po katerem je najbolj znana. ${catq()} ${KEYQ} why: največ 6 slovenskih besed, zakaj je to na klavirju benger.`,
-    schema: arr(obj({ title: str, by: str, cat: str, key: str, why: str })),
+    text: `${WHO}\nIšče nove komade za svoj repertoar.\n${BANG}\n${wish ? `Tokrat hoče: ${wish}. To ima prednost pred vsem drugim.\n` : `Mešaj zvrsti, obdobja in jezike, vmes naj bo tudi kakšna slovenska ali balkanska. Igra na ${stage()}. stopnji od petih, zato naj ima vsaj polovica pesmi lvl največ ${Math.min(5, stage() + 1)}.\n`}Všeč so mu: ${liked() || 'znane, spevne pesmi'}.\n${nope()}Teh ne predlagaj, ker jih že ima: ${[...songs(), ...sugs()].map(s => s.t).join('; ')}.\nVrni ${n} različnih resničnih pesmi. by: izvajalec, po katerem je najbolj znana. ${catq()} ${KEYQ} ${LVLQ} why: največ 6 slovenskih besed, zakaj je to na klavirju benger.`,
+    schema: arr(obj({ title: str, by: str, cat: str, key: str, lvl: int, why: str })),
   });
   return rows(r).filter(x => x.title).map(clean).filter((x, i, L) => !same(x.t, x.b, songs(), true) && !same(x.t, x.b, sugs(), true) && !same(x.t, x.b, gone(), true) && L.findIndex(y => norm(y.t) === norm(x.t)) === i);
 }
@@ -41,8 +42,8 @@ export async function suggest({ n = 20, wish = '' } = {}) {
 export async function wish(text, audio) {
   const r = await ask({
     parts: audio ? [{ inlineData: { mimeType: 'audio/wav', data: audio } }] : [],
-    text: `${WHO}\nNa svoj seznam želi dodati pesmi. ${audio ? 'Željo je povedal na posnetku, v slovenščini, naslovi so lahko tuji.' : `Napisal je: """${text}"""`}\nČe je naštel naslove, vrni točno te pesmi v istem vrstnem redu in popravi tipkarske napake. Če je povedal količino in vrsto, vrni natanko toliko pesmi. Če je povedal samo vrsto, vrni 5. Največ 40.\nKjer izbiraš ti: ${BANG}\n${nope()}Pri opisnih željah ne ponavljaj teh, ker jih že ima: ${mine().map(s => s.t).join('; ') || '-'}.\nheard: njegova želja kot besedilo. by: izvajalec, po katerem je pesem najbolj znana. ${catq()} ${KEYQ}`,
-    schema: obj({ heard: str, songs: arr(obj({ title: str, by: str, cat: str, key: str })) }),
+    text: `${WHO}\nNa svoj seznam želi dodati pesmi. ${audio ? 'Željo je povedal na posnetku, v slovenščini, naslovi so lahko tuji.' : `Napisal je: """${text}"""`}\nČe je naštel naslove, vrni točno te pesmi v istem vrstnem redu in popravi tipkarske napake. Če je povedal količino in vrsto, vrni natanko toliko pesmi. Če je povedal samo vrsto, vrni 5. Največ 40.\nKjer izbiraš ti: ${BANG}\n${nope()}Pri opisnih željah ne ponavljaj teh, ker jih že ima: ${mine().map(s => s.t).join('; ') || '-'}.\nheard: njegova želja kot besedilo. by: izvajalec, po katerem je pesem najbolj znana. ${catq()} ${KEYQ} ${LVLQ} Če prosi za lahke ali enostavne, vrni samo take z lvl 1.`,
+    schema: obj({ heard: str, songs: arr(obj({ title: str, by: str, cat: str, key: str, lvl: int })) }),
   });
   return { heard: String(r?.heard || ''), list: rows(r).filter(x => x.title).slice(0, 40).map(clean) };
 }
@@ -51,8 +52,8 @@ export async function wish(text, audio) {
 export async function identify(V) {
   const r = await ask({
     fast: true,
-    text: `YouTube posnetki, po en v vrstici: številka | naslov | kanal\n${V.map((v, i) => `${i} | ${v.t} | ${v.c}`).join('\n')}\n\nZa vsakega vrni: n (številka), song (true, če je to izvedba ene same prepoznavne pesmi ali skladbe; false za govor, vadnice, mešanice več pesmi, potopise in reklame), title (samo naslov pesmi, brez izvajalca in besed kot "piano cover"), by (izvirni izvajalec ali skladatelj, ne pianist), cat, key, hit (0–10, kako znana in udarna je pesem). ${catq()} ${KEYQ}`,
-    schema: arr(obj({ n: int, song: yes, title: str, by: str, cat: str, key: str, hit: int })),
+    text: `YouTube posnetki, po en v vrstici: številka | naslov | kanal\n${V.map((v, i) => `${i} | ${v.t} | ${v.c}`).join('\n')}\n\nZa vsakega vrni: n (številka), song (true, če je to izvedba ene same prepoznavne pesmi ali skladbe; false za govor, vadnice, mešanice več pesmi, potopise in reklame), title (samo naslov pesmi, brez izvajalca in besed kot "piano cover"), by (izvirni izvajalec ali skladatelj, ne pianist), cat, key, hit (0–10, kako znana in udarna je pesem), lvl. ${catq()} ${KEYQ} ${LVLQ}`,
+    schema: arr(obj({ n: int, song: yes, title: str, by: str, cat: str, key: str, hit: int, lvl: int })),
   });
   return rows(r).filter(x => x.song && x.title && V[x.n]).map(x => ({ ...clean(x), hit: +x.hit || 0, v: V[x.n] }));
 }
@@ -97,5 +98,20 @@ export async function listen(v, s) {
   });
   if (!r?.left) throw new Error('Gemini te izvedbe ni mogel poslušati.');
   return { style: String(r.style || '').slice(0, 60), p: PATTERNS.some(p => p.id === r.pattern) ? r.pattern : '', left: String(r.left).slice(0, 500), right: String(r.right || '').slice(0, 240), try: String(r.practice || '').slice(0, 300), e: Math.min(5, Math.max(1, +r.energy || 3)) };
+}
+// Zamisel za lastno priredbo: po delih pesmi, na stopnji, ki jo pianist že zmore
+export async function arrange(s) {
+  const r = await ask({ text: `${WHO}\nPredlagaj mu, kako naj pesem "${s.t}"${s.b ? ` (${s.b})` : ''} na klavirju naredi po svoje. Igra na ${stage()}. stopnji od petih (1: par akordov in miren bas, 3: stride in bogatejši akordi, 5: virtuozno), zato naj bo izvedljivo.\nparts: štirje ali pet delov po vrsti (npr. Uvod, Kitica, Refren, Vrhunec, Konec). Pri vsakem idea: en kratek konkreten stavek, kaj naredi leva ali desna roka, brez splošnih nasvetov. Besedila pesmi ne navajaj.`, schema: obj({ parts: arr(obj({ name: str, idea: str })) }) });
+  const L = rows(r?.parts || r).filter(p => p.name && p.idea).slice(0, 5).map(p => [String(p.name).slice(0, 24), String(p.idea).slice(0, 220)]); if (!L.length) throw new Error('Gemini tokrat ni imel dobre ideje. Poskusi še enkrat.'); return L;
+}
+// Učitelj: posluša njegov posnetek. Meritve dobi že narejene, da številk ne ugiba.
+export async function critique(data, s, f, r) {
+  const at = x => { x = Math.round(x); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); }, l = s ? step(s) : 0;
+  const m = [f.bpm ? `tempo ${f.bpm}` : '', f.stops.length ? `ustavi se pri ${f.stops.slice(0, 5).map(x => at(x[0])).join(', ')}` : 'nikjer se ne ustavi', Math.abs(f.drift) > 0.05 ? `proti koncu ${f.drift > 0 ? 'pospeši' : 'upočasni'}` : '', f.dyn != null ? `razpon glasnosti ${Math.round(f.dyn)} dB` : ''].filter(Boolean).join('; ');
+  const x = await ask({ parts: [{ inlineData: { mimeType: 'audio/wav', data } }], wait: 120000,
+    text: `${WHO}\nTo je njegov lastni posnetek${s ? ` pesmi "${s.t}"${s.b ? ` (${s.b})` : ''}` : ''}, posnet s telefonom ob klavirju. Igra na ${stage()}. stopnji od petih${s ? `, pri tej pesmi je opravil ${l} korakov od osmih (1 melodija, 2 bas in akordi, 3 obe roki, 4 cela brez ustavljanja, naprej bogatenje)` : ''}. Izmerjeno je že: ${m}. Teh številk ne ponavljaj in jim ne ugovarjaj.\nPovej, česar meritve ne vidijo: ali melodija izstopa nad akordi, kako zveni leva roka, ali se refren loči od kitice, ali kje zveni napačen ton. Bodi neposreden in iskren, brez olepševanja in splošnih pohval. Če česa ne slišiš zanesljivo, tega ne trdi. Če to ni klavir, to povej v fix.\ngood: en kratek stavek, kaj že drži. fix: ena stvar, ki bi izvedbo najbolj izboljšala. how: v enem ali dveh stavkih, kako naj jo vadi naslednjih pet minut, primerno njegovi stopnji. at: sekunda, kjer se to najbolj sliši, ali -1.`,
+    schema: obj({ good: str, fix: str, how: str, at: int }) });
+  if (!x?.fix) throw new Error('Gemini posnetka ni mogel oceniti. Poskusi še enkrat.'); const t = +x.at;
+  return { good: String(x.good || '').slice(0, 240), fix: String(x.fix).slice(0, 300), how: String(x.how || '').slice(0, 400), at: t >= 0 && t < r.d ? Math.round(t) : -1 };
 }
 export { TASTE };

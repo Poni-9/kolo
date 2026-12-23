@@ -118,7 +118,7 @@ export async function sync(say, { identify, refill, queue = [] } = {}) {
     }
     if (other.length) try {
       say('Prepoznavam nove všečke …'); const R = await identify(other);
-      for (const x of R) { const h = same(x.t, x.b), id = h ? h.id : add({ t: x.t, b: x.b, c: x.c, k: x.k, ks: x.ks }, 0); addVids(id, [x.v]); onto(id, x.v.i); }
+      for (const x of R) { const h = same(x.t, x.b), id = h ? h.id : add({ t: x.t, b: x.b, c: x.c, k: x.k, ks: x.ks, ...(x.e ? { e: x.e } : {}) }, 0); addVids(id, [x.v]); onto(id, x.v.i); }
       for (const o of other) mark(o.i);
     } catch (e) { note = ' Novih všečkov še nisem prepoznal: ' + e.message; }
     for (const x of (await google_(API + 'videos?part=id&myRating=dislike&maxResults=50')).items || []) { const id = lib.get(x.id); if (!id || done.has(x.id)) continue; mark(x.id); if (song(id) && !song(id).del) { hideVid(id, x.id, true); minus++; } }

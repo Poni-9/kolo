@@ -30,6 +30,14 @@ export function keysFrom(sum) {
   for (let k = 0; k < 12; k++) { let a = 0, b = 0; for (let i = 0; i < 12; i++) { a += c[(i + k) % 12] * D[i]; b += c[(i + k) % 12] * M[i]; } out.push([k, a], [k + 12, b]); }
   return out.sort((x, y) => y[1] - x[1]);
 }
+// Kako trozvok na klavirju res zveni, z alikvoti vred (izmerjeno na vzorcih klavirja): dur in mol od osnovnega tona navzgor
+const CH = [[1, 0.165, 0.226, 0.184, 0.606, 0.271, 0.171, 0.675, 0.196, 0.231, 0.198, 0.242], [1, 0.179, 0.263, 0.575, 0.302, 0.286, 0.183, 0.704, 0.247, 0.189, 0.287, 0.212]].map(a => std(a.map(Math.sqrt)));
+// Ali zveni ta trozvok? s: podobnost, g: prednost pred najboljšim od drugih triindvajsetih
+export function sounds(sum, r, mol) {
+  const c = std(Array.from(sum, x => Math.sqrt(Math.max(0, x)))); let s = 0, o = -1;
+  for (let k = 0; k < 24; k++) { const T = CH[k > 11 ? 1 : 0]; let v = 0; for (let i = 0; i < 12; i++) v += c[(i + k) % 12] * T[i]; if (k === r + (mol ? 12 : 0)) s = v; else if (v > o) o = v; }
+  return { s, g: s - o, ok: s >= 0.4 && s - o >= -0.04 };
+}
 export class Ear {
   constructor() { this.reset(); }
   reset() { this.sum = new Float32Array(12); this.n = 0; this.last = null; }

@@ -1,5 +1,5 @@
 // Aplikacija se odpre takoj iz shrambe naprave in dela brez interneta. Nova različica se pripravi v ozadju.
-const V = '3.1.1', C = 'kolo-' + V, SOUND = 'kolo-zvok-1';
+const V = '3.2.0', C = 'kolo-' + V, SOUND = 'kolo-zvok-1';
 const FILES = ['./', 'app/ostalo.js?v=' + V, 'manifest.webmanifest', 'icons/icon-192.png', ...['text', 'text2', 'narrow', 'narrow2', 'wide'].map(f => `font/${f}.woff2`)];
 
 self.addEventListener('install', e => e.waitUntil((async () => {

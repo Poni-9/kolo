@@ -1,8 +1,8 @@
 // Prva stran: dve kolesi, izid in to, kaj je na njiju
-import { S, dev, setup, song, mine, wheel, cats, esc, mix, pick, fits, onChange, putOn, songs, flush, dirty, put } from './store.js';
+import { S, dev, setup, song, mine, wheel, cats, esc, mix, pick, fits, onChange, putOn, songs, flush, dirty, put, sets, setOf, easy } from './store.js';
 import { KEYS, ORDER, color, shift, voicing, mod } from './theory.js';
 import { Wheel, songLook, keyLook } from './wheel.js';
-import { PATTERNS, pattern } from './patterns.js';
+import { taskNow, taskText } from './skills.js';
 import { unlock, tick, ticks, chord, piano } from './sound.js';
 import { $, ic, press, page, go, sheet, toast, hook, solo, shape, is, docked, plural, alone } from './ui.js';
 
@@ -11,7 +11,7 @@ const keys = () => { const L = ORDER.filter(k => !S.set.keys || S.set.keys.inclu
 const idle = () => !W1.spinning && !W2.spinning;
 let max = 32, sigA = '', sigB = '', last = null;
 
-const W1 = new Wheel($('w1'), { tip: $('pl'), hub: 0.2, look: songLook, onStart: start, onSpin: v => spinSong(v), onPick: i => landSong(W1.items[i].id, true), onTap: () => go('pesem', S.dev.cs), onTick: v => tick(v), onTicks: (L, t) => ticks(L, t) });
+const W1 = new Wheel($('w1'), { tip: $('pl'), hub: 0.2, look: songLook, onStart: start, onSpin: v => spinSong(v), onPick: i => landSong(W1.items[i].id), onTap: () => go('pesem', S.dev.cs), onTick: v => tick(v), onTicks: (L, t) => ticks(L, t) });
 const W2 = new Wheel($('w2'), { tip: $('pr'), side: 1, hub: 0.4, look: keyLook(i => color(i)), onStart: start, onSpin: v => spinKey(v), onPick: i => landKey(W2.items[i].i, true), onTap: () => play(), onTick: v => tick(v, 0.76), onTicks: (L, t) => ticks(L, t, 0.76) });
 
 function start() { unlock(); alone('kolo'); if (S.set.chord && S.set.snd) setTimeout(() => piano().catch(() => {}), 500); settle(); autoReset(); $('stage').classList.remove('zmaga'); }
@@ -37,7 +37,7 @@ export function spinKey(v, alone) {
     if (full) setTimeout(() => toast(`Vseh ${L.length} tonalitet je bilo na vrsti. Krog je sklenjen.`), 900);
   });
 }
-function landSong(id, manual) { dev({ cs: id, ...(S.set.style && !manual ? { cst: pick(PATTERNS.filter(p => p.id !== S.dev.cst)).id } : {}) }); landed(); }
+function landSong(id) { dev({ cs: id, tk: null }); landed(); }
 function landKey(k, manual) { setKey(k, true); landed(); $('stage').classList.remove('zmaga'); $('stage').offsetWidth; $('stage').classList.add('zmaga'); if (S.set.chord && S.set.snd) play(); }
 const play = () => { const K = KEYS[S.dev.ck], v = voicing({ r: K.pc, q: K.mol ? 'm' : '', b: -1 }, 60, 3); chord([36 + K.pc, ...v], { roll: 0.05, dur: 1.9, vel: 0.5 }); };
 function landed() { result(); if (idle()) { $('izid').classList.remove('vrti'); last = { t: Date.now(), s: S.dev.cs, k: S.dev.ck }; clearTimeout(landed.t); landed.t = setTimeout(settle, 25e3); } for (const f of seen) f(); autoReset(); }
@@ -53,7 +53,8 @@ export function setSong(id) { if (!song(id)?.on) return; dev({ cs: id }); build(
 
 function result() {
   const s = song(S.dev.cs), k = S.dev.ck, o = s ? s.k : -1; $('iz-t').textContent = s ? s.t : ''; $('iz-t').className = s?.t.length > 22 ? 'dolg' : ''; $('iz-k').textContent = KEYS[k].full;
-  $('iz-o').textContent = (s ? (o >= 0 ? `original ${KEYS[o].full}${o === k ? ', enako' : ', ' + shift(o, k)}` : 'original še ni znan') : '') + (S.set.style && S.dev.cst ? `. Leva roka: ${pattern(S.dev.cst).n.toLowerCase()}` : '');
+  $('iz-o').textContent = (s ? (o >= 0 ? `original ${KEYS[o].full}${o === k ? ', enako' : ', ' + shift(o, k)}` : 'original še ni znan') : '');
+  $('iz-n').textContent = S.set.task && s ? taskText(taskNow(s)) : '';
   $('izid').disabled = !s; if (idle()) $('glas').textContent = s ? `${s.t}, ${KEYS[k].full}` : KEYS[k].full;
 }
 
@@ -74,16 +75,16 @@ export function build(force) {
   result(); empty();
 }
 const hash = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
-const name = t => ({ u: 'Učim se', z: 'Znam', fav: 'Priljubljene' })[t] || t.slice(2);
-function empty() { if ($('prazno').hidden || $('zacni').childElementCount) return; $('zacni').innerHTML = cats().filter(c => c[1] > 5).slice(0, 4).map(([c, n]) => `<button class="b" data-start="${esc(c)}">${esc(c)} (${n})</button>`).join('') + '<button class="b w" data-go="pesmi">Izberi sam</button>'; }
-$('zacni').onclick = e => { const c = e.target.closest('[data-start]')?.dataset.start; if (!c) return; for (const s of songs()) if (s.c === c) putOn(s.id); };
+const name = t => ({ lah: 'Lahki bengerji', st: 'Zame igralne', u: 'Učim se', z: 'Znam', fav: 'Všečkane' })[t] || (t[0] === 'i' ? setOf(t.slice(2))?.n : t.slice(2)) || '';
+function empty() { if ($('prazno').hidden || $('zacni').childElementCount) return; $('zacni').innerHTML = [['Lahki bengerji', songs().filter(easy).length], ...cats().filter(c => c[1] > 5).slice(0, 4)].map(([c, n]) => `<button class="b" data-start="${esc(c)}">${esc(c)} (${n})</button>`).join('') + '<button class="b w" data-go="pesmi">Izberi sam</button>'; }
+$('zacni').onclick = e => { const c = e.target.closest('[data-start]')?.dataset.start; if (!c) return; for (const s of songs()) if (s.c === c || (c === 'Lahki bengerji' && easy(s))) putOn(s.id); };
 
 const STEPS = [[0, 'Izklopljeno'], [1, '1 min'], [2, '2 min'], [3, '3 min'], [5, '5 min']];
-const OPTS = [['both', 'Zavrti obe hkrati', 'Potegneš eno, zavrtita se obe'], ['norep', 'Brez ponavljanja', 'Vsaka pesem in tonaliteta pride na vrsto enkrat'], ['style', 'Določi še levo roko', 'K pesmi dobiš slog, npr. stride ali valček'], ['chord', 'Zaigraj akord ob izidu', 'Takoj slišiš tonaliteto'], ['snd', 'Zvok in vibriranje', '']];
+const OPTS = [['both', 'Zavrti obe hkrati', 'Potegneš eno, zavrtita se obe'], ['norep', 'Brez ponavljanja', 'Vsaka pesem in tonaliteta pride na vrsto enkrat'], ['task', 'Naloga ob izidu', 'Naslednji korak pesmi, pri znanih pa vsakič druga tehnika'], ['chord', 'Zaigraj akord ob izidu', 'Takoj slišiš tonaliteto'], ['snd', 'Zvok in vibriranje', '']];
 export function wheelSheet() {
   const body = () => {
-    const M = mine(), f = S.set.f, T = [['u', M.filter(s => s.st === 'u').length], ['z', M.filter(s => s.st === 'z').length], ['fav', M.filter(s => s.fav).length], ...cats(M).map(([c, n]) => ['c:' + c, n])].filter(x => x[1]), K = S.set.keys;
-    return `<h3>Pesmi</h3><div class="chips wrap"><button data-f="" aria-pressed="${!f.length}">Vse moje<small>${M.length}</small></button>${T.map(([t, n]) => `<button data-f="${esc(t)}" aria-pressed="${f.includes(t)}">${esc(name(t))}<small>${n}</small></button>`).join('')}</div>
+    const M = mine(), f = S.set.f, n = t => M.filter(s => fits(s, [t])).length, T = ['fav', ...sets().map(z => 'i:' + z.id), 'lah', 'st', 'u', 'z', ...cats(M).map(c => 'c:' + c[0])].map(t => [t, n(t)]).filter(x => x[1]), K = S.set.keys;
+    return `<h3>Pesmi</h3><div class="chips wrap"><button data-f="" aria-pressed="${!f.length}">Vse moje<small>${M.length}</small></button>${T.map(([t, n]) => `<button data-f="${esc(t)}" aria-pressed="${f.includes(t)}">${esc(name(t))}<small>${n}</small></button>`).join('')}<button data-iz>${ic('plus')}Nov izbor</button></div>
      <h3>Tonalitete</h3><div class="nk">${[...KEYS.slice(0, 12), ...KEYS.slice(12)].map(k => `<button class="${k.mol ? 'mol' : ''}" data-k="${k.i}" aria-pressed="${!K || K.includes(k.i)}" aria-label="${k.full}">${k.n}</button>`).join('')}</div>
      <div class="chips wrap"><button data-kp="all" aria-pressed="${!K}">Vse</button><button data-kp="dur">Samo dur</button><button data-kp="mol">Samo mol</button><button data-kp="easy">Do 3 predznakov</button><button data-kp="hard">4 in več</button></div>
      <h3>Samodejno vrti</h3><div class="chips wrap">${STEPS.map(([v, t]) => `<button data-auto="${v}" aria-pressed="${(S.set.auto || 0) === v}">${t}</button>`).join('')}</div>
@@ -92,11 +93,12 @@ export function wheelSheet() {
   const again = () => { const y = $('sheet').scrollTop, E = $('sheet').querySelector('.bd'); E.innerHTML = body(); $('sheet').scrollTop = y; };
   sheet('Na kolesih', `<div class="bd">${body()}</div>`, { click(b) {
     if (!b) return; const d = b.dataset, sel = Object.entries(d)[0];
+    if ('iz' in d) return document.dispatchEvent(new CustomEvent('izbor'));
     if ('f' in d) { const f = new Set(S.set.f); if (!d.f) f.clear(); else f.has(d.f) ? f.delete(d.f) : f.add(d.f); setup({ f: [...f] }); }
     else if (d.k) { const c = new Set(S.set.keys || KEYS.map(k => k.i)); c.has(+d.k) ? c.delete(+d.k) : c.add(+d.k); if (!c.size) return toast('Vsaj ena mora ostati.'); setup({ keys: c.size === 24 ? null : [...c] }); }
     else if (d.kp) { const L = KEYS.filter(k => d.kp === 'all' || (d.kp === 'dur' ? !k.mol : d.kp === 'mol' ? k.mol : d.kp === 'easy' ? k.acc < 4 : k.acc > 3)).map(k => k.i); setup({ keys: L.length === 24 ? null : L }); }
     else if (d.auto) { setup({ auto: +d.auto }); autoReset(); }
-    else if (d.o) { setup({ [d.o]: +!S.set[d.o] }); if (d.o === 'style' && S.set.style && !S.dev.cst) dev({ cst: pick(PATTERNS).id }); if (d.o === 'norep') dev({ bag: [], kbag: [] }); if (d.o === 'snd' || d.o === 'chord') unlock(); }
+    else if (d.o) { setup({ [d.o]: +!S.set[d.o] }); if (d.o === 'task') { layout(); result(); } if (d.o === 'norep') dev({ bag: [], kbag: [] }); if (d.o === 'snd' || d.o === 'chord') unlock(); }
     else return;
     again(); $('sheet').querySelector(`[data-${sel[0]}="${CSS.escape(sel[1])}"]`)?.focus({ preventScroll: true });
   } });
@@ -117,7 +119,7 @@ export function layout() {
   const low = is('low'), side = low ? 236 : 0, soloed = document.body.classList.contains('solo');
   // Prostor za izid je vedno enak, tudi za dolg naslov, zato se kolesi med pesmimi ne premikata
   const px = (id, k) => parseFloat(getComputedStyle($(id))[k]) || 0, T = $('iz-t'), was = T.className; T.className = 'dolg';
-  const text = px('iz-t', 'lineHeight') * (W < 700 ? 2 : 1) + px('iz-t', 'marginBottom') + px('iz-k', 'lineHeight') + (S.set.style && W < 520 ? px('iz-o', 'lineHeight') : 0) + px('izid', 'paddingBottom') + 10; T.className = was;
+  const text = px('iz-t', 'lineHeight') * (W < 700 ? 2 : 1) + px('iz-t', 'marginBottom') + px('iz-k', 'lineHeight') + (S.set.task ? px('iz-n', 'lineHeight') * (W < 340 ? 2 : 1) + 4 : 0) + px('izid', 'paddingBottom') + 10; T.className = was;
   const top = low ? 8 : soloed ? 20 : 54, bot = low ? 8 : Math.max(96, wheel().length ? text : 170), h = H - top - bot, w = W - side, gap = 7, y = top + h / 2;
   let R1 = Math.max(90, Math.min(h / 2, w * 0.82, 560)), R2 = Math.min(R1 * 0.64, w * 0.6), x1, x2;
   const fit = (w - 16 - gap) / (2 * R1 + 2 * R2); if (fit > 0.86 && fit < 1) { R1 = Math.floor(R1 * fit); R2 = Math.floor(R2 * fit); } // če manjka malo, ju raje pokaže celi
@@ -144,6 +146,7 @@ export async function initHome() {
   $('izid').onclick = () => { if (idle()) go('pesem', S.dev.cs); };
   $('izbor').onclick = wheelSheet; $('samo').onclick = () => solo(!document.body.classList.contains('solo'));
   $('plosca').onclick = () => { dev({ panel: S.dev.panel ? 0 : 1 }); shape(); };
+  document.addEventListener('naloga', result);
   hook('kolo', { enter() { layout(); build(); autoReset(); } });
   // Pedal ali tipkovnica: preslednica in PageDown zavrtita pesem, PageUp tonaliteto
   addEventListener('keydown', e => {

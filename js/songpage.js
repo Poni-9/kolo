@@ -1,5 +1,5 @@
 // Stran pesmi: tonaliteta, posnetki, akordi in tvoje stvari
-import { S, dev, song, mine, vids, piano, put, putOn, remove, restore, hideVid, addVids, cats, CATS, esc, yid, onChange } from './store.js';
+import { S, dev, song, mine, vids, piano, put, putOn, remove, restore, hideVid, addVids, cats, CATS, esc, yid, onChange, sets, ease, like, markAs } from './store.js';
 import { KEYS, ORDER, shift } from './theory.js';
 import { $, ic, press, page, go, home, hook, sheet, shut, toast, docked, time } from './ui.js';
 import { setKey, setSong, onLand } from './home.js';
@@ -9,7 +9,9 @@ import { canSearch, info, signIn, prepare } from './tube.js';
 import { listen } from './brain.js';
 import { pattern } from './patterns.js';
 import { renderChords, stopChords } from './chords.js';
-import { recorder } from './recorder.js';
+import { recorder, hushRec } from './recorder.js';
+import { pickSet } from './sets.js';
+import { learn } from './ladder.js';
 
 let view = null, tab = 'posn', busy = '', note = '', shown = '';
 export const current = () => song(view);
@@ -23,12 +25,12 @@ const fresh = v => { const s = current(); if (v?.n && s) put(s.id, { v: (s.v || 
 export function initSong() {
   const P = $('p-posn'); P.innerHTML = '<div id="p-tv"></div><div class="vkup" id="p-ctl" hidden></div><div id="p-ear"></div><div id="p-vl"></div><p class="m" id="p-s" role="status" style="margin-top:12px"></p><div class="row"><button class="b w" id="p-find">Poišči izvedbe</button><button class="b" id="p-add">Prilepi povezavo</button><a class="b" id="p-ytl" target="_blank" rel="noopener">YouTube</a></div>';
   $('p-tv').style.marginTop = '16px'; $('p-tv').append(tube.host);
-  hook('pesem', { enter(id) { open(id || view || S.dev.cs); }, leave() { if (!docked()) quiet(); } });
+  hook('pesem', { enter(a) { const o = typeof a === 'object' ? a : { id: a }; if (o?.tab) show(o.tab); open(o?.id || view || S.dev.cs); if (o?.play) listenTo(o.play === 'o'); else if (o?.band) { if (!$('p-akordi').querySelector('.takt.on')) $('p-akordi').querySelector('[data-a=play]')?.click(); } else if (o?.rec) $('m-r')?.scrollIntoView({ block: 'center' }); }, leave() { if (!docked()) quiet(); } });
   hook('kolo', { leave(to) { if (to !== 'pesmi' && to !== 'pesem') quiet(); } }); hook('pesmi', { leave(to) { if (to !== 'kolo' && to !== 'pesem') quiet(); } });
   onLand(() => { if (S.dev.cs && S.dev.cs !== view && page() === 'kolo') open(S.dev.cs, true); else draw(); });
   let t = 0; onChange(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => { if (!visible()) return; if (!current() && song(S.dev.cs)) open(S.dev.cs, true); else draw(); }); });
-  $('p-tabs').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { tab = b.dataset.p; if (tab !== 'akordi') stopChords(); draw(true); } };
-  $('p-fav').onclick = () => put(view, { fav: current().fav ? 0 : 1 });
+  $('p-tabs').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { show(b.dataset.p); draw(true); } };
+  $('p-fav').onclick = () => { if (current().fav) return put(view, { fav: 0 }); const was = current().on, id = view; like(id); toast('Med Všečkanimi.' + (was ? '' : ' Tudi na kolesu.'), () => { put(id, { fav: 0 }); if (!was) putOn(id, 0); }); }; $('p-izb').onclick = () => pickSet([view], () => draw(true));
   $('p-on').onclick = () => { const s = current(), on = !s.on; putOn(view, on ? 1 : 0); toast(on ? 'Na kolesu.' : 'Umaknjeno s kolesa. V zbirki ostane.', () => putOn(s.id, on ? 0 : 1)); };
   $('p-edit').onclick = edit;
   $('p-keys').onchange = e => { if (e.target.id === 'p-sel') setKey(+e.target.value); };
@@ -37,6 +39,9 @@ export function initSong() {
   P.onclick = clicks; $('p-find').onclick = find; $('p-add').onclick = paste;
   open(S.dev.cs, true);
 }
+export function show(t) { tab = t; if (tab !== 'akordi') stopChords(); }
+// Zaigraj izvirnik ali najboljšo klavirsko izvedbo te pesmi
+export function listenTo(orig) { show('posn'); draw(true); const L = vids(current()), v = L.find(x => !!x.o === !!orig) || L[0]; if (v && tube.id !== v.i) clicks({ target: $('p-vl').querySelector(`[data-play="${v.i}"]`) }); else if (v) tube.resume(); }
 const visible = () => page() === 'pesem' || docked();
 export function open(id, soft) {
   const s = song(id); $('pesem').classList.toggle('prazna', !s); if (!s) { quiet(true); view = null; return; }
@@ -44,24 +49,24 @@ export function open(id, soft) {
   if (!soft && s.on && S.dev.cs !== id) setSong(id);
   draw(true); if (visible()) auto(s);
 }
-function quiet(full) { if (full) tube.close(); else tube.pause(); stopChords(); controls(); if (full) shown = ''; }
+function quiet(full) { if (full) tube.close(); else tube.pause(); stopChords(); hushRec(); controls(); if (full) shown = ''; }
 const say = (m, b = '') => { note = m; busy = b; const E = $('p-s'); if (E) E.textContent = m; $('p-find').disabled = !!b; };
 
 function draw(full) {
   const s = current(); if (!s || (!visible() && !full)) return;
   const k = S.dev.ck, o = s.k;
-  $('p-t').textContent = s.t; $('p-b').textContent = s.b || ''; press($('p-fav'), s.fav); press($('p-on'), s.on); $('p-on').setAttribute('aria-label', s.on ? 'Je na kolesu, umakni' : 'Daj na kolo');
+  $('p-t').textContent = s.t; $('p-b').textContent = s.b || ''; press($('p-fav'), s.fav); press($('p-izb'), sets().some(z => z.s.includes(s.id))); press($('p-on'), s.on); $('p-on').setAttribute('aria-label', s.on ? 'Je na kolesu, umakni' : 'Daj na kolo');
   $('p-keys').innerHTML = `<label class="tipka i1"><span>Igraj v</span><b>${KEYS[k].full}</b><small>${o >= 0 ? shift(o, k) : 'izberi ali zavrti kolo'}</small>${ic('dol')}<select id="p-sel" aria-label="Igraj v tonaliteti">${KOPT}</select></label>`
     + (o >= 0 ? `<button class="tipka" data-k="${o}" aria-label="Original ${KEYS[o].full}, igraj v njem"><span>Original</span><b>${KEYS[o].full}</b><small>${o === k ? 'v njem igraš' : 'dotakni se za original'}</small></button>` : '<button class="tipka"><span>Original</span><b>Ni znan</b><small>dotakni se in ga vpiši</small></button>');
   $('p-sel').value = k;
   const D = $('p-doubt'); D.innerHTML = s.k2 != null && s.k2 >= 0 && s.k2 !== o && s.ks !== 'm' ? `<p class="m">${s.kg ? `Iz posnetka je zaznan ${KEYS[o].full}, Gemini pravi ${KEYS[s.k2].full}. Kateri drži?` : 'Zaznava iz posnetka ni enotna. Kateri drži?'}</p><div class="row"><button class="b" data-ok="${o}">${KEYS[o].full}</button><button class="b" data-ok="${s.k2}">${KEYS[s.k2].full}</button></div>`
     : o >= 0 && (s.ks === 'z' || s.ks === 'g') ? `<div class="row"><span class="m grow">${s.ks === 'z' ? 'Original je zaznan samodejno, preveri po posluhu.' : 'Original je povedal Gemini, preveri po posluhu.'}</span><button class="b" data-ok="${o}">Drži</button><button class="b" data-fix>Popravi</button></div>`
       : s.ks === 't' ? '<p class="m">Običajna tonaliteta, enega samega originala ni.</p>' : '';
-  if (s.my != null && s.my >= 0 && s.my !== k) D.innerHTML += `<div class="row"><span class="m grow">Poješ v ${KEYS[s.my].full}.</span><button class="b" data-sing>Igraj v njem</button></div>`;
+  if (s.my != null && s.my >= 0 && s.my !== k) D.innerHTML += `<div class="row"><span class="m grow">Poješ v ${KEYS[s.my].full}u.</span><button class="b" data-sing>Igraj v njem</button></div>`;
   D.querySelector('[data-sing]')?.addEventListener('click', e => { e.stopPropagation(); setKey(s.my); });
   for (const b of $('p-tabs').children) b.setAttribute('aria-selected', b.dataset.p === tab);
-  $('p-posn').hidden = tab !== 'posn'; $('p-akordi').hidden = tab !== 'akordi'; $('p-moje').hidden = tab !== 'moje';
-  if (tab === 'posn') videos(s); else if (tab === 'akordi') renderChords($('p-akordi'), s, k); else own(s, full);
+  for (const x of ['posn', 'akordi', 'uci', 'moje']) $('p-' + x).hidden = tab !== x;
+  if (tab === 'posn') videos(s); else if (tab === 'akordi') renderChords($('p-akordi'), s, k); else if (tab === 'uci') learn($('p-uci'), s, full); else own(s, full);
 }
 
 // ---------- Posnetki ----------
@@ -137,7 +142,7 @@ function own(s, full) {
    <div class="row" style="margin-top:30px"><button class="b bad" id="m-x">Odstrani pesem</button></div>`;
   $('m-my').value = s.my ?? -1; $('m-n').value = s.note || '';
   $('m-my').onchange = e => put(s.id, { my: +e.target.value }); $('m-n').onchange = e => put(s.id, { note: e.target.value }, true); $('m-n').oninput = e => { clearTimeout(own.t); own.t = setTimeout(() => put(s.id, { note: e.target.value }, true), 500); };
-  E.querySelector('.vkup').onclick = e => { const b = e.target.closest('[data-st]'); if (b) put(s.id, { st: song(s.id).st === b.dataset.st ? '' : b.dataset.st }); };
+  E.querySelector('.vkup').onclick = e => { const b = e.target.closest('[data-st]'); if (b) markAs(s.id, song(s.id).st === b.dataset.st ? '' : b.dataset.st); };
   $('m-x').onclick = () => drop(s.id); recorder($('m-r'), s.id);
 }
 export const WHY = [['s', 'Pesem mi ni všeč', 'Take in podobnih ne predlaga več'], ['k', 'Ni dobra za klavir', 'Takih, ki na klavirju ne delujejo, ne predlaga'], ['p', 'Jo že predobro znam', 'Podobne so še vedno v redu']];
@@ -148,6 +153,6 @@ export function drop(id, then) {
 }
 function edit() {
   const s = current(); if (!s) return; const C = [...new Set([...CATS, ...cats().map(c => c[0]), 'Moje'])];
-  sheet('Uredi pesem', `<form id="e-f" style="display:grid;gap:14px;margin-top:8px"><label>Naslov<input class="f" id="e-t" required value="${esc(s.t)}"></label><label>Izvajalec<input class="f" id="e-b" value="${esc(s.b)}"></label><label>Original<select class="f" id="e-k"><option value="-1">Ni znan</option>${KOPT}</select></label><label>Zbirka<input class="f" id="e-c" list="e-l" value="${esc(s.c)}"><datalist id="e-l">${C.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label><div class="row sb" style="margin-top:4px"><button class="b w">Shrani</button><button class="b bad" type="button" data-x>Odstrani pesem</button></div></form>`, { click(b) { if (b?.dataset && 'x' in b.dataset) drop(s.id); } });
-  $('e-k').value = s.k; $('e-f').onsubmit = e => { e.preventDefault(); const k = +$('e-k').value, o = { t: $('e-t').value.trim() || s.t, b: $('e-b').value.trim(), c: $('e-c').value.trim() || 'Moje' }; if (k !== s.k) Object.assign(o, { k, ks: k < 0 ? '' : 'm', k2: null }); put(s.id, o); shut(); toast('Shranjeno.'); };
+  sheet('Uredi pesem', `<form id="e-f" style="display:grid;gap:14px;margin-top:8px"><label>Naslov<input class="f" id="e-t" required value="${esc(s.t)}"></label><label>Izvajalec<input class="f" id="e-b" value="${esc(s.b)}"></label><label>Original<select class="f" id="e-k"><option value="-1">Ni znan</option>${KOPT}</select></label><label>Težavnost<select class="f" id="e-e">${['1, lahka', '2', '3, srednja', '4', '5, virtuozna'].map((t, i) => `<option value="${i + 1}">${t}</option>`).join('')}</select></label><label>Zbirka<input class="f" id="e-c" list="e-l" value="${esc(s.c)}"><datalist id="e-l">${C.map(c => `<option value="${esc(c)}">`).join('')}</datalist></label><div class="row sb" style="margin-top:4px"><button class="b w">Shrani</button><button class="b bad" type="button" data-x>Odstrani pesem</button></div></form>`, { click(b) { if (b?.dataset && 'x' in b.dataset) drop(s.id); } });
+  $('e-k').value = s.k; $('e-e').value = ease(s); $('e-f').onsubmit = e => { e.preventDefault(); const k = +$('e-k').value, o = { t: $('e-t').value.trim() || s.t, b: $('e-b').value.trim(), c: $('e-c').value.trim() || 'Moje' }; if (+$('e-e').value !== ease(s)) o.e = +$('e-e').value; if (k !== s.k) Object.assign(o, { k, ks: k < 0 ? '' : 'm', k2: null }); put(s.id, o); shut(); toast('Shranjeno.'); };
 }

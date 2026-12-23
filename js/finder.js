@@ -63,7 +63,7 @@ export async function checkKeys(max = 45) {
 const known = x => same(x.t, x.b, songs(), true) || same(x.t, x.b, sugs(), true);
 const barred = x => same(x.t, x.b, gone(), true);
 export const newId = x => 'm-' + (slug(x.t) || Date.now().toString(36)) + (x.b ? '-' + slug(x.b).slice(0, 14) : '');
-function propose(x, extra) { const id = newId(x); if (song(id)) return id; put(id, { t: x.t, b: x.b, c: x.c, k: x.k, ks: x.ks, ...(x.why ? { why: x.why } : {}), src: 'g', a: Date.now(), ...extra }, true); return id; }
+function propose(x, extra) { const id = newId(x); if (song(id)) return id; put(id, { t: x.t, b: x.b, c: x.c, k: x.k, ks: x.ks, ...(x.why ? { why: x.why } : {}), ...(x.e ? { e: x.e } : {}), src: 'g', a: Date.now(), ...extra }, true); return id; }
 export async function moreSongs(tag, wish, n = 20) { const L = await suggest({ n, wish }); const ids = L.map(x => propose(x, { sg: tag })); dirty(); return ids; }
 // Poskrbi, da ima predlog izvedbo; predloge brez dobrega klavirja preskoči
 export async function ready(id) {

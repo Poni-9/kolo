@@ -1,5 +1,6 @@
 // Vse, kar ni kolo: strani, delo v ozadju in posodobitve. Naloži se takoj po tem, ko sta kolesi na zaslonu.
 import PERF from '../data/izvedbe.js';
+import CHARTS from '../data/akordi.js';
 import { S, dev, attach, onChange, mine, songs, sugs } from './store.js';
 import { $, go, replay } from './ui.js';
 import { initSong } from './songpage.js';
@@ -31,9 +32,18 @@ import * as list from './list.js';
 import * as addpage from './addpage.js';
 import * as voice from './voice.js';
 import * as hearing from './hearing.js';
+import * as right from './right.js';
+import * as staff from './staff.js';
+import * as trainer from './trainer.js';
+import * as today from './today.js';
+import * as ladder from './ladder.js';
+import * as drill from './drill.js';
+import * as measure from './measure.js';
+import * as sets from './sets.js';
+import * as coach from './coach.js';
 
-Object.assign(globalThis.KOLO, { finder, tube, brain, gemini, rank, radio, player, songpage, settings, sync, ear, band, chords, practice, recorder, list, addpage, voice, hearing }); // za preizkuse
-attach(PERF);
+Object.assign(globalThis.KOLO, { finder, tube, brain, gemini, rank, radio, player, songpage, settings, sync, ear, band, chords, practice, recorder, list, addpage, voice, hearing, right, staff, trainer, today, ladder, drill, measure, sets, coach }); // za preizkuse
+attach(PERF, CHARTS);
 initSong(); initList(); initAdd(); initRadio(); initPractice(); initSettings(); initSync();
 replay(); // stran, ki si jo odprl, še preden je bila pripravljena
 const dot = () => $('nav').querySelector('[data-go=poslusaj]').classList.toggle('nov', news().length > 0); dot(); onChange(dot);

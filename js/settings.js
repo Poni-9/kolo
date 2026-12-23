@@ -6,7 +6,7 @@ import { canSearch, signed, until, signIn, prepare, playlist, granted, testTube,
 import { canSync, syncDevices } from './sync.js';
 import { scan, checkKeys } from './finder.js';
 
-export const VERSION = '3.1.1';
+export const VERSION = '3.2.0';
 let install = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; if (page() === 'nastavitve') draw(); });
 // Ključ, ki ga že imaš v svojih drugih aplikacijah na isti strani
 function other() { const g = (k, f) => { try { return f(localStorage.getItem(k)) || ''; } catch { return ''; } }, J = x => JSON.parse(x || '{}') || {}; for (const [n, v] of [['Šaha 2000', g('sah2000', x => J(x).gemKey)], ['Pesmi za mašo', g('jub-gemini', x => J(x).key)], ['Ustnega trenerja', g('ustniTrener.geminiApiKey', x => x)]]) if (v && v !== S.dev.gkey) return [n, v]; return null; }
@@ -29,7 +29,7 @@ export function draw() {
   <div class="sek"><button class="opt sw" role="switch" data-a="wake" aria-checked="${!!S.set.wake}"><span>Zaslon naj ostane prižgan<span class="m">Na kolesu, pri pesmi in vaji, do 20 minut brez dotika</span></span></button></div>
   ${G.length ? `<details id="n-gd"><summary>Odstranjene pesmi (${G.length})</summary><div class="bd" style="gap:0">${G.map(s => `<div class="li"><span class="t"><span><b>${esc(s.t)}</b><span class="m">${{ s: 'ni ti všeč', k: 'ni za klavir', p: 'predobro znaš' }[s.del] || ''}</span></span></span><button class="b" data-back="${esc(s.id)}">Vrni</button></div>`).join('')}</div></details>` : ''}
   <details id="n-ad"><summary>Napredno</summary><form class="bd" id="n-adv"><label>Gemini model<input class="f" id="n-gm" autocapitalize="off" spellcheck="false" value="${esc(S.dev.gm)}" placeholder="Izbere sam: ${esc((S.dev.models?.smart || ['gemini-3.8-flash'])[0])}"></label><div class="row" style="margin:0"><button class="b">Shrani</button></div></form></details>
-  <p class="m" style="margin-top:26px">Kolo pesmi ${VERSION}. Zvok klavirja: <a href="https://sfzinstruments.github.io/pianos/salamander" target="_blank" rel="noopener">Salamander Grand Piano</a>, Alexander Holm (CC BY 3.0). Pisava: Archivo (OFL).</p>${install ? '<div class="row"><button class="b w" data-a="install">Namesti na napravo</button></div>' : ''}`;
+  <p class="m" style="margin-top:26px">Kolo pesmi ${VERSION}. Zvok klavirja: <a href="https://sfzinstruments.github.io/pianos/salamander" target="_blank" rel="noopener">Salamander Grand Piano</a>, Alexander Holm (CC BY 3.0). Pisavi: Archivo in notni znaki Bravura (OFL).</p>${install ? '<div class="row"><button class="b w" data-a="install">Namesti na napravo</button></div>' : ''}`;
   $('n-scan').value = S.set.scan ?? 1; for (const d of E.querySelectorAll('details')) if (was.has(d.id)) d.open = true;
 }
 const put_ = (k, t) => { msg[k] = t; if (page() === 'nastavitve') { const y = $('nastavitve').scrollTop; draw(); $('nastavitve').scrollTop = y; } };

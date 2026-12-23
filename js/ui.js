@@ -33,7 +33,7 @@ function show(p, arg) {
   for (const x of PAGES) if (x !== 'kolo') $(x).classList.toggle('on', x === p);
   for (const b of document.querySelectorAll('#nav [data-go]')) b.dataset.go === (p === 'pesem' ? 'pesmi' : p) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   freeze(); hooks[p]?.enter?.(arg, was);
-  if (was !== p && p !== 'kolo') $(p).querySelector('h1')?.focus({ preventScroll: true });
+  if (was !== p && p !== 'kolo') $(p).querySelector('h1')?.focus({ preventScroll: true }); document.dispatchEvent(new CustomEvent('stran'));
 }
 // Tudi če se več dotikov obdela naenkrat, je naročen največ en korak nazaj, zato aplikacija nikoli ne uide iz sebe
 const push = () => { if (!history.state?.kolo) history.pushState({ kolo: 1 }, ''); };
@@ -44,6 +44,7 @@ export function go(p, arg) {
   shut(true); if (B.classList.contains('solo')) solo(false, true);
   if (p === 'kolo') return home();
   if (p === 'pesem' && docked()) { hooks.pesem?.enter(arg, page()); return; }
+  if (p === 'pesem' && docked('kolo')) { home(); hooks.pesem?.enter(arg, 'kolo'); return; } // na tablici je pesem vedno ob kolesih
   step(); if (page() !== p || arg !== undefined) { if (p !== 'pesmi') $(p).scrollTop = 0; show(p, arg); } else $(p).scrollTo({ top: 0, behavior: 'smooth' });
 }
 export const replay = () => { if (page() !== 'kolo') hooks[page()]?.enter?.(arg0, 'kolo'); };

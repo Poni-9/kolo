@@ -1,14 +1,16 @@
 // Shramba: pesmi, nastavitve, prenos iz stare različice in združevanje naprav. Vse ostane na napravi.
-import LIB from '../data/songs.js';
+import LIB, { EASE, HIT } from '../data/songs.js';
 
 const TEST = new URLSearchParams(location.search).has('preizkus'); // ločena shramba, ki se ne dotakne pravih podatkov
 const KEY = TEST ? 'kolo2-preizkus' : 'kolo2', SPARE = KEY + '-rezerva', OLD = 'kolo-pesmi';
 export const CATS = ['Božične', 'Disney', 'Filmske', 'Slovenske', 'Rock', 'Pop', 'Večne', 'Jazz', 'Klasika'];
 
-const SET = { keys: null, both: 0, norep: 1, snd: 1, chord: 1, style: 0, auto: 0, wake: 1, scan: 1, f: [], u: 0 };
-const DEV = { cs: null, ck: 0, cst: '', bag: [], kbag: [], gkey: '', gm: '', ykey: '', st: 'zame', clip: 0, panel: 1, scanAt: 0, scanMsg: '', use: {}, seen: {} };
-const fresh = () => ({ v: 2, s: {}, set: { ...SET }, log: [], bad: [], ps: [], yt: { pl: '', since: 0, done: [], last: '' }, dev: { ...DEV } });
-const whole = o => ({ ...fresh(), ...o, set: { ...SET, ...o.set }, dev: { ...DEV, ...o.dev }, yt: { ...fresh().yt, ...o.yt } });
+const SET = { keys: null, both: 0, norep: 1, snd: 1, chord: 1, task: 1, min: 20, auto: 0, wake: 1, scan: 1, f: [], u: 0 };
+const DEV = { cs: null, ck: 0, tk: null, bag: [], kbag: [], gkey: '', gm: '', ykey: '', st: 'zame', clip: 0, panel: 1, scanAt: 0, scanMsg: '', use: {}, seen: {} };
+// uc: učenje. st: stopnja 1–5; sk: veščine; ses: opravljene vaje; ak: hitrost akordov po tonalitetah; no: pesmi, ki jih na poti ne želiš
+const UC = () => ({ st: 1, u: 0, sk: {}, ses: [], ak: {}, no: [] });
+const fresh = () => ({ v: 2, s: {}, set: { ...SET }, uc: UC(), zb: [], log: [], bad: [], ps: [], yt: { pl: '', since: 0, done: [], last: '' }, dev: { ...DEV } });
+const whole = o => ({ ...fresh(), ...o, uc: { ...UC(), ...o.uc }, set: { ...SET, ...o.set }, dev: { ...DEV, ...o.dev }, yt: { ...fresh().yt, ...o.yt } });
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[đ]/g, 'd').replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -16,8 +18,12 @@ export const bare = t => norm(String(t ?? '').replace(/\(.*?\)|\[.*?\]/g, '')) |
 const plain = /^[\x20-\x7e]*$/; // navadni naslovi gredo po hitri poti, izid je enak
 export const slug = s => (plain.test(s) ? s.toLowerCase().replace(/&/g, ' and ').replace(/['`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() : norm(s)).replace(/ /g, '-').slice(0, 44);
 // Knjižnica: najprej le naslovi in tonalitete, izvajalci in posnetki se pridružijo takoj za kolesoma
-export const base = new Map(LIB.map(([t, c, k, id], n) => { id ||= slug(t); return [id, { id, t, b: '', c: CATS[c], k, ks: '', n }]; }));
-export function attach(L) { for (const [id, b, ks, k2, p, o] of L) { const s = base.get(id); if (s) Object.assign(s, { b, ks, p, o }, k2 == null ? {} : { k2 }); } memo.clear(); }
+export const base = new Map(LIB.map(([t, c, k, id], n) => { id ||= slug(t); return [id, { id, t, b: '', c: CATS[c], k, ks: '', n, e: +EASE[n], hit: +HIT[n] }]; }));
+export function attach(L, CH = {}) {
+  for (const [id, b, ks, k2, p, o] of L) { const s = base.get(id); if (s) Object.assign(s, { b, ks, p, o }, k2 == null ? {} : { k2 }); }
+  for (const id in CH) { const s = base.get(id), [h, ...P] = CH[id].split(';'), [k, m, bpm] = h.split(' ').map(Number); if (s) s.ch = { k, m, bpm, src: 'z', sure: 1, tip: '', p: P.map(x => { const i = x.indexOf(':'); return { n: x.slice(0, i), c: x.slice(i + 1).split('|') }; }) }; }
+  memo.clear();
+}
 export const pick = a => a[Math.floor(Math.random() * a.length)];
 export const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const yid = u => { u = String(u ?? '').trim(); const m = u.match(/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/|live\/)([\w-]{11})(?![\w-])/) || u.match(/^([\w-]{11})$/); return m ? m[1] : ''; };
@@ -71,12 +77,13 @@ export function merge(a, b) {
     s[id] = r;
   }
   const ps = new Map(); for (const p of [...(a.ps || []), ...(b.ps || [])]) if (!ps.has(p.id) || (p.u || 0) > (ps.get(p.id).u || 0)) ps.set(p.id, p);
-  const A = a.yt || {}, B = b.yt || {};
-  return { ...a, s, ps: [...ps.values()], set: (b.set?.u || 0) > (a.set?.u || 0) ? { ...SET, ...b.set } : a.set,
+  const A = a.yt || {}, B = b.yt || {}, late = (x, y) => { const r = { ...x }; for (const k in y) if (!r[k] || (y[k].u || 0) > (r[k].u || 0)) r[k] = y[k]; return r; }, p = { ...UC(), ...a.uc }, q = { ...UC(), ...b.uc };
+  const zb = new Map(); for (const z of [...(a.zb || []), ...(b.zb || [])]) if (!zb.has(z.id) || (z.u || 0) > (zb.get(z.id).u || 0)) zb.set(z.id, z);
+  return { ...a, s, zb: [...zb.values()], uc: { st: (q.u || 0) > (p.u || 0) ? q.st : p.st, u: Math.max(p.u || 0, q.u || 0), no: union(p.no, q.no).slice(-80), sk: late(p.sk, q.sk), ak: late(p.ak, q.ak), ses: union(p.ses, q.ses, x => x[0]).sort((x, y) => x[0] - y[0]).slice(-500) }, ps: [...ps.values()], set: (b.set?.u || 0) > (a.set?.u || 0) ? { ...SET, ...b.set } : a.set,
     log: union(a.log, b.log, x => x[0]).sort((x, y) => x[0] - y[0]).slice(-1000), bad: union(b.bad, a.bad, x => x.i).slice(-40),
     yt: { pl: A.pl || B.pl || '', since: Math.min(A.since || Infinity, B.since || Infinity) % Infinity || A.since || B.since || 0, done: union(B.done, A.done).slice(-1500), last: A.last || '' } };
 }
-export const shared = () => { const { s, set, log, bad, ps, yt } = S; return { kolo: 2, s, set, log, bad, ps, yt: { pl: yt.pl, since: yt.since, done: yt.done } }; };
+export const shared = () => { const { s, set, uc, zb, log, bad, ps, yt } = S; return { kolo: 2, s, set, uc, zb, log, bad, ps, yt: { pl: yt.pl, since: yt.since, done: yt.done } }; };
 export function absorb(j) {
   if (j?.kolo === 1 && Array.isArray(j.on)) { const m = migrate({ ...j, norep: S.set.norep, snd: S.set.snd }); m.set = { ...S.set, keys: m.set.keys, u: Date.now() }; j = { ...m, kolo: 2 }; }
   if (j?.kolo !== 2 || typeof j.s !== 'object' || !j.s) throw new Error('Podatki niso pravi.');
@@ -84,14 +91,16 @@ export function absorb(j) {
 }
 
 // ---------- Nalaganje in shranjevanje ----------
+// Pred sklopom Všečkane je všeček samo dal pesem na kolo: kar si slišal v Poslušaj in je na kolesu, je bilo všečkano
+function hearts(n) { if (!n.dev.srca) { for (const r of Object.values(n.s)) if (r.h && r.on && r.fav == null) { r.fav = 1; r.lk = 1; } n.dev.srca = 1; } return n; }
 function load() {
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
   const j = read(KEY);
-  if (j?.v === 2) return whole(j);
+  if (j?.v === 2) return hearts(whole(j));
   const spare = read(SPARE);
-  if (spare?.v === 2) return whole(spare);
+  if (spare?.v === 2) return hearts(whole(spare));
   const old = TEST ? null : read(OLD);
-  return old ? migrate(old) : fresh();
+  return hearts(old ? migrate(old) : fresh());
 }
 export let S = load();
 const subs = new Set();
@@ -133,8 +142,25 @@ export const mine = () => list('#mine', () => songs().filter(s => s.on).sort((a,
 export const sugs = () => list('#sugs', () => ids().map(song).filter(s => s && !s.del && s.src === 'g'));
 export const gone = () => list('#gone', () => ids().map(song).filter(s => s?.del));
 export const cats = (L = songs()) => { const n = {}; for (const s of L) n[s.c] = (n[s.c] || 0) + 1; const i = c => (CATS.indexOf(c) + 1 || 99); return Object.keys(n).sort((a, b) => i(a) - i(b) || a.localeCompare(b, 'sl')).map(c => [c, n[c]]); };
-const TOK = { u: s => s.st === 'u', z: s => s.st === 'z', fav: s => !!s.fav };
-export const fits = (s, f) => !f.length || f.some(t => (TOK[t] ? TOK[t](s) : t === 'c:' + s.c));
+// Težavnost pesmi od 1 do 5: iz zbirke ali od Gemini, sicer po akordih, sicer srednja
+export function ease(s) {
+  if (s.e) return s.e; if (!s.ch) return 3;
+  const Q = new Set(s.ch.p.flatMap(p => p.c.flatMap(b => b.split(' ')))), odd = [...Q].filter(c => /[#b](?!m?$|m?7?$)|dim|aug|maj|9|11|13|b5/.test(c)).length; return Math.min(5, (Q.size < 6 ? 1 : Q.size < 9 ? 2 : Q.size < 13 ? 3 : 4) + (odd > 3 ? 1 : 0));
+}
+export const stage = () => S.uc.st || 1;
+export const step = s => s.lv ?? (s.st === 'z' ? 4 : 0); // koliko korakov pesmi je opravljenih; štirje pomenijo, da jo znaš
+// Oznaka in koraki gredo skupaj: »Znam« pomeni vsaj štiri korake, »Učim se« največ tri. Vrne razveljavitev.
+export function markAs(id, st) { const s = song(id), l = step(s), old = { st: s.st || '', lv: s.lv ?? null }; put(id, { st, lv: st === 'z' ? Math.max(4, l) : st === 'u' ? Math.min(3, l) : l > 3 ? 0 : l }); return () => put(id, old); }
+const TOK = { lah: s => ease(s) < 2 && (s.hit || 7) > 6, st: s => step(s) > 0 || ease(s) <= stage(), u: s => s.st === 'u', z: s => s.st === 'z', fav: s => !!s.fav };
+export const easy = TOK.lah;
+export const fits = (s, f) => !f.length || f.some(t => (TOK[t] ? TOK[t](s) : t.startsWith('i:') ? setOf(t.slice(2))?.s.includes(s.id) : t === 'c:' + s.c));
+// ---------- Izbori: svoji sklopi pesmi, kot playliste ----------
+export const sets = () => S.zb.filter(z => !z.x);
+export const setOf = id => S.zb.find(z => z.id === id && !z.x);
+export const inSet = id => { const z = setOf(id); return z ? z.s.map(song).filter(s => s && !s.del) : []; };
+export function saveSet(id, n, L) { const z = setOf(id) || { id: Date.now().toString(36), s: [] }, i = S.zb.indexOf(z), y = { ...z, n: n.trim().slice(0, 40), s: [...new Set(L)], u: Date.now() }; if (i < 0) S.zb.push(y); else S.zb[i] = y; for (const s of y.s) if (!song(s)?.on) putOn(s); dirty(); return y.id; }
+export function toSet(id, L, on = 1) { const z = setOf(id); if (z) saveSet(id, z.n, on ? [...z.s, ...L] : z.s.filter(x => !L.includes(x))); }
+export function dropSet(id) { const i = S.zb.findIndex(z => z.id === id), z = S.zb[i], f = S.set.f; if (!z) return () => {}; S.zb[i] = { ...z, x: 1, u: Date.now() }; S.set.f = f.filter(t => t !== 'i:' + id); dirty(); return () => { S.zb[i] = { ...z, u: Date.now() }; S.set.f = f; dirty(); }; }
 export const wheel = () => list('#wheel', () => { const L = mine().filter(s => fits(s, S.set.f)); return L.length ? L : mine(); });
 export function put(id, patch, quiet) { S.s[id] = { ...S.s[id], ...patch, u: Date.now() }; dirty(quiet); }
 export const setup = patch => { Object.assign(S.set, patch, { u: Date.now() }); dirty(); };
@@ -156,7 +182,9 @@ export function add({ t, b = '', c = 'Moje', k = -1, ks = '', ...rest }, on = 1)
   return id;
 }
 export function putOn(id, on = 1) { const r = S.s[id] || {}; put(id, { on, ...(on && r.src === 'g' ? { src: 'm', a: Date.now() } : {}), ...(on && r.del ? { del: '' } : {}), ...(on && !r.a ? { a: Date.now() } : {}) }); }
-export function like(id, v) { putOn(id, 1); if (v) put(id, { best: v }); }
+// Všeček: pesem gre na kolo in v sklop Všečkane. Ko ga vzameš nazaj, gre s kolesa samo, če jo je tja dal všeček (lk).
+export function like(id, v) { const was = S.s[id]?.on; putOn(id, 1); put(id, { fav: 1, lk: was ? 0 : 1, ...(v ? { best: v } : {}) }); }
+export function unlike(id) { const off = !!S.s[id]?.lk; if (off) putOn(id, 0); put(id, { fav: 0, lk: 0 }); return off; }
 export function remove(id, why = 's') {
   const r = { ...S.s[id] }, cs = S.dev.cs;
   put(id, { del: why, on: 0 });
