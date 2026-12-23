@@ -52,7 +52,7 @@ export function setKey(k, fromWheel) {
 export function setSong(id) { if (!song(id)?.on) return; dev({ cs: id }); build(true); landed(); }
 
 function result() {
-  const s = song(S.dev.cs), k = S.dev.ck, o = s ? s.k : -1; $('iz-t').textContent = s ? s.t : ''; $('iz-k').textContent = KEYS[k].full;
+  const s = song(S.dev.cs), k = S.dev.ck, o = s ? s.k : -1; $('iz-t').textContent = s ? s.t : ''; $('iz-t').className = s?.t.length > 22 ? 'dolg' : ''; $('iz-k').textContent = KEYS[k].full;
   $('iz-o').textContent = (s ? (o >= 0 ? `original ${KEYS[o].full}${o === k ? ', enako' : ', ' + shift(o, k)}` : 'original še ni znan') : '') + (S.set.style && S.dev.cst ? `. Leva roka: ${pattern(S.dev.cst).n.toLowerCase()}` : '');
   $('izid').disabled = !s; if (idle()) $('glas').textContent = s ? `${s.t}, ${KEYS[k].full}` : KEYS[k].full;
 }
@@ -60,7 +60,7 @@ function result() {
 // ---------- Kaj je na kolesih ----------
 export function build(force) {
   const P = wheel(), L = keys(), a = P.map(s => s.id + s.t).join() + max, b = L.map(k => k.i).join();
-  $('prazno').hidden = P.length > 0; $('izid').hidden = !P.length; $('w1').hidden = false;
+  $('prazno').hidden = P.length > 0; $('izid').hidden = !P.length; $('w1').hidden = false; if (build.n !== !P.length) { build.n = !P.length; layout(); }
   if ((a !== sigA || force) && W1.mode === 'rest') {
     sigA = a; if (P.length && !P.some(s => s.id === S.dev.cs)) dev({ cs: pick(P).id });
     // Vrstni red je premešan, a stalen, da se kolo ob dodajanju ne prestavi celo
@@ -115,13 +115,20 @@ setInterval(() => {
 export function layout() {
   const A = $('stage'), W = A.clientWidth, H = A.clientHeight; if (!W || !H) return;
   const low = is('low'), side = low ? 236 : 0, soloed = document.body.classList.contains('solo');
-  const top = low ? 8 : soloed ? 20 : 54, bot = low ? 8 : Math.max(96, $('izid').hidden ? 170 : $('izid').offsetHeight + 8), h = H - top - bot, w = W - side;
-  const R1 = Math.max(90, Math.min(h / 2, w * 0.82, 560)), R2 = Math.min(R1 * 0.64, w * 0.6), gap = 7, all = 2 * R1 + 2 * R2 + gap; let x1, x2; const y = top + h / 2;
+  // Prostor za izid je vedno enak, tudi za dolg naslov, zato se kolesi med pesmimi ne premikata
+  const px = (id, k) => parseFloat(getComputedStyle($(id))[k]) || 0, T = $('iz-t'), was = T.className; T.className = 'dolg';
+  const text = px('iz-t', 'lineHeight') * (W < 700 ? 2 : 1) + px('iz-t', 'marginBottom') + px('iz-k', 'lineHeight') + (S.set.style && W < 520 ? px('iz-o', 'lineHeight') : 0) + px('izid', 'paddingBottom') + 10; T.className = was;
+  const top = low ? 8 : soloed ? 20 : 54, bot = low ? 8 : Math.max(96, wheel().length ? text : 170), h = H - top - bot, w = W - side, gap = 7, y = top + h / 2;
+  let R1 = Math.max(90, Math.min(h / 2, w * 0.82, 560)), R2 = Math.min(R1 * 0.64, w * 0.6), x1, x2;
+  const fit = (w - 16 - gap) / (2 * R1 + 2 * R2); if (fit > 0.86 && fit < 1) { R1 = Math.floor(R1 * fit); R2 = Math.floor(R2 * fit); } // če manjka malo, ju raje pokaže celi
+  const all = 2 * R1 + 2 * R2 + gap;
   if (all <= w - 16) { x1 = (w - all) / 2 + R1; x2 = x1 + R1 + gap + R2; } else { const v = Math.min(low ? w - gap - 2 * R2 : w * 0.665, 2 * R1 + 8); x1 = v - R1; x2 = v + gap + R2; }
   const m = R1 < 210 ? 24 : 32; if (m !== max) { max = m; sigA = ''; }
   for (const [el, wh, x, R] of [[$('w1'), W1, x1, R1], [$('w2'), W2, x2, R2]]) { wh.size(Math.round(R)); el.style.left = x - Math.round(R) + 'px'; el.style.top = y - Math.round(R) + 'px'; }
   const p = Math.max(0.85, Math.min(1.7, R1 / 270)), P = $('ptr'); P.style.width = 80 * p + 'px'; P.style.height = 48 * p + 'px'; P.style.left = x1 + R1 + gap / 2 - 40 * p + 'px'; P.style.top = y - 24 * p + 'px';
   A.style.setProperty('--px', x1 + R1 + 'px'); A.style.setProperty('--py', y + 'px');
+  // Posnetek v kotu je na telefonu nad izidom in pod kazalcem, da vidiš oboje
+  document.body.style.setProperty('--dvig', !low && !soloed && W < 700 && bot < 170 && H - bot - 254 > y + 24 ? bot - 2 + 'px' : '12px');
 }
 const OZKA = '600 9px "Kolo Ozka"', FONTS = [OZKA, '700 9px "Kolo Siroka"'];
 // Redki znaki (é, ü …) so v svoji datoteki, ki pride samo, kadar jih kakšen naslov rabi

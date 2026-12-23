@@ -4,16 +4,14 @@ import { S } from './store.js';
 const NAMES = { C1: 24, Fs1: 30, A1: 33, C2: 36, Ds2: 39, Fs2: 42, A2: 45, C3: 48, Ds3: 51, Fs3: 54, A3: 57, C4: 60, Ds4: 63, Fs4: 66, A4: 69, C5: 72, Ds5: 75, Fs5: 78, C6: 84 };
 let ac = null, out = null, clicks = [], lastTick = 0, bank = null, loading = null;
 
+function make() {
+  if (ac) return;
+  ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.003; c.release.value = 0.2;
+  out = ac.createGain(); out.gain.value = 0.9; out.connect(c).connect(ac.destination);
+}
 export function unlock() {
-  try {
-    if (!ac) {
-      ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-      const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.003; c.release.value = 0.2;
-      out = ac.createGain(); out.gain.value = 0.9; out.connect(c).connect(ac.destination);
-      ready();
-    }
-    if (ac.state !== 'running') ac.resume();
-  } catch {}
+  try { make(); ready(); if (ac.state !== 'running') ac.resume(); } catch {}
   return ac;
 }
 export const context = () => ac;
@@ -27,7 +25,9 @@ function makeClick(v) {
   return b;
 }
 const TAU = Math.PI * 2, ready = () => { try { if (!clicks.length) clicks = [0, 1, 2, 3].map(makeClick); } catch {} };
-window.requestIdleCallback ? requestIdleCallback(ready, { timeout: 6000 }) : setTimeout(ready, 2000);
+// Odpiranje zvočne kartice traja tudi četrt sekunde, zato se zgodi pred prvim dotikom (zazveni pa šele po njem)
+const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 6000 }) : setTimeout(f, 2000));
+idle(() => { ready(); if (S.set.snd) idle(() => { try { make(); } catch {} }); });
 let busy = []; // ure že razporejenih tikov: tudi obe kolesi skupaj ne tikneta gosteje kot na 24 ms
 function click(speed, rate, when) {
   const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = clicks[Math.floor(Math.random() * 4)]; s.playbackRate.value = rate * (0.97 + Math.random() * 0.06);

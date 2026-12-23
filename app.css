@@ -55,7 +55,8 @@ label{display:block;font-weight:600;font-size:15px}label>.f{margin-top:6px;font-
 #izbor{display:flex;align-items:center;gap:6px;min-height:44px;font-weight:600;font-size:16px;max-width:62%}#izbor b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#izbor small{font-size:14px;color:var(--filc);font-weight:500}#izbor .i{width:18px;height:18px;color:var(--filc)}
 #izid{position:absolute;left:0;right:0;bottom:0;padding:0 18px 14px;text-align:left;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:baseline;transition:opacity .2s}
 #iz-t{grid-column:1/-1;font:700 clamp(24px,7vw,31px)/1.1 Kolo,sans-serif;letter-spacing:-.012em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin-bottom:6px}
-#iz-k{font:700 22px/1.2 var(--sir);color:var(--k);transition:color .5s;white-space:nowrap}#iz-o{color:var(--filc);font-size:15px;line-height:1.3}
+@media(max-width:699px){#iz-t.dolg{font-size:clamp(19px,5.3vw,24px)}}
+#iz-k{font:700 22px/1.2 var(--sir);color:var(--k);transition:color .5s;white-space:nowrap}#iz-o{color:var(--filc);font-size:clamp(13px,3.7vw,15px);line-height:1.3}
 #izid.vrti{opacity:.28}#izid>.i{position:absolute;right:12px;top:4px;color:var(--filc);width:26px;height:26px}#iz-t{padding-right:26px}.dok #izid>.i{display:none}
 #cas{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--eben2)}#cas i{display:block;height:100%;background:var(--k);transform-origin:0 0}
 #prazno{position:absolute;inset:auto 0 0;padding:22px 18px 26px;background:linear-gradient(#0000,#000 34px);text-align:left}#prazno p{color:var(--filc);margin:6px 0 16px}#zacni{display:flex;flex-wrap:wrap;gap:8px}
@@ -153,7 +154,7 @@ body.wide,body.low{--nav:0px;--rail:84px}
 .wide #v-roka{display:grid;grid-template-columns:1.5fr 1fr;gap:0 44px;align-items:start}.wide #vaja .in{max-width:1060px}.wide #v-roka .sek{margin-top:16px}
 .wide .dva{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
 /* Nizek ležeč telefon: rezultat stoji ob kolesih */
-.low #izid{left:auto;right:0;width:250px;bottom:0;padding:0 16px 14px;grid-template-columns:1fr}.low #vrh{left:auto;width:250px;padding-inline:16px 4px}.low #iz-t{font-size:23px;-webkit-line-clamp:3}
+.low #izid{left:auto;right:0;width:250px;bottom:0;padding:0 16px 14px;grid-template-columns:1fr}.low #vrh{left:auto;width:250px;padding-inline:16px 4px}.low #iz-t,.low #iz-t.dolg{font-size:23px;-webkit-line-clamp:3}
 .low #r-main{display:grid;grid-template-columns:1.1fr 1fr;column-gap:22px;align-content:start}.low #r-tv{grid-row:1/6}.low #r-t{margin-top:0;font-size:22px}.low #r-deck #r-like{width:66px;height:66px}.low #r-deck{gap:0;margin:6px 0}
 .low .sl{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}.low .sl .meri{padding-top:6px!important}.low .sl .slis{margin:10px 0}.low .slis b{font-size:24px}.low .sl .vkup .stop{min-height:52px}
 #pesem.prazna>*{display:none}.dok #pesem.prazna{visibility:hidden}
@@ -173,6 +174,7 @@ body.solo{--nav:0px;--rail:0px;--dock:0px}.solo #nav,.solo #izbor,.solo #plosca,
 @keyframes pop{from{opacity:0;transform:translateY(16px)}}
 .pg.mini .in{padding:0;max-width:none}.pg.mini .in>*:not(#r-grid),.pg.mini #r-side,.pg.mini #r-main>*:not(#r-tv):not(#r-mini){display:none}.pg.mini #r-grid,.pg.mini #r-main{display:block;margin:0}
 .pg.mini #r-tv{aspect-ratio:auto;width:200px;height:200px;border-radius:0;margin:0}.pg.mini #r-mini{display:grid;grid-template-columns:repeat(4,1fr)}
+body[data-page=kolo] .pg.mini{bottom:calc(var(--nav) + var(--dvig,12px))}
 #r-mini button{min-height:50px;display:grid;place-items:center;color:var(--slon)}#r-mini button:focus-visible{outline-offset:-3px}#m-like[aria-pressed=true]{color:var(--k)}#m-like[aria-pressed=true] .i{fill:currentColor}
 .mali .pg:not(.mini)>.in{padding-bottom:300px}/* pri izbiranju v Pesmih je vrstica z gumbi čisto spodaj, posnetek nad njo */
 .mali #l-bar{position:fixed;left:var(--rail);right:0;bottom:var(--nav);padding:12px 18px;z-index:5}.mali.wide.dok #l-bar{right:var(--dock)}.mali:has(#pesmi.on #l-bar:not([hidden])) .pg.mini{bottom:calc(var(--nav) + 98px)}
