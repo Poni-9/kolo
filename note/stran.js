@@ -60,7 +60,7 @@ $('d-go').onclick = async () => {
     else if (m.t === 'napaka') fail(m.m);
     else if (m.t === 'prepisano') { const s = (performance.now() - t0) / 1000; store.set(SPEED, +(s / L).toFixed(3)); const n = { id: W.r.id, rid: W.r.id, s: W.r.s || '', t: W.r.n, by: '', a: W.a, d: L, at: Date.now(), v: 1, set: {}, ...m.r }; stopWork(); navigator.storage?.persist?.().catch(() => {}); try { await put(n); } catch (e) { toast(e.message); } show(n); }
   };
-  const x = W.x.slice(Math.floor(W.a * RATE), Math.ceil(W.b * RATE)); w.postMessage({ t: 'prepis', x, threads: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - (navigator.hardwareConcurrency > 4 ? 1 : 0))) }, [x.buffer]);
+  const x = W.x.slice(Math.floor(W.a * RATE), Math.ceil(W.b * RATE)); w.postMessage({ t: 'prepis', x, threads: (h => (h > 11 ? Math.min(12, h - 4) : h > 4 ? 4 : h))(navigator.hardwareConcurrency || 2) }, [x.buffer]);
 };
 
 // ---------- Notni list ----------

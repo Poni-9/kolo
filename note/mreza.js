@@ -27,7 +27,7 @@ export function measures(cur, nets, run, set = {}) {
     const C = clusters(graces(cur.N.map(n => ({ ...n }))).filter(n => !n.gr)), T = Math.ceil((cur.N[cur.N.length - 1].s + 1.5) * 50), A = cur.A; for (const c of C) { c.b = c.n.reduce((a, n) => a + n.b, 0) / c.n.length; c.d = c.n.reduce((a, n) => a + n.d, 0) / c.n.length; }
     const R = bars(C, T, A, set.tap ? { tap: set.tap, m: [4, 3, 2] } : {}); let B = R.beats, D = R.downs, sure = 1; if (B.length > 11 && !set.tap && nets.takt) {
       // Prava gostota dob, nato prve dobe
-      let G = look(cur.N, close(B), nets, run); if (G.lev[2] > 0.6 || G.lev[1] > 0.6) { const Z = G.lev[2] > 0.6 ? [twice(B)] : [0, 1].map(o => B.filter((_, i) => i % 2 === o)); for (const z of Z) { const g = look(cur.N, close(z), nets, run); if (g.lev[0] > G.lev[0]) { G = g; B = z; } } }
+      let G = look(cur.N, close(B), nets, run); if (G.lev[2] > 0.6 || G.lev[1] > 0.6) { const Z = G.lev[2] > 0.6 ? [twice(B)] : [0, 1].map(o => B.filter((_, i) => i % 2 === o)); for (const z of Z) { if (z.length > 3 && (z[z.length - 1] - z[0]) / (z.length - 1) > 1.2) continue; const g = look(cur.N, close(z), nets, run); if (g.lev[0] > G.lev[0]) { G = g; B = z; } } }
       const q = A ? B.map(t => { const f = Math.round(t * 50); let d = 0; for (let i = -2; i < 3; i++) d = Math.max(d, A.d[f + i] || 0); return d; }) : null, X = downs(G.p, q, {}); D = X.D.map(i => B[i]); sure = X.D.reduce((a, i) => a + G.p[i], 0) / X.D.length;
     } cur.first.set(id, { beats: B, downs: D, sure });
   }

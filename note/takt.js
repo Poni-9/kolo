@@ -1,7 +1,7 @@
 // Dobe in takti: najboljša pot po možnih dobah (kazalec po taktu, kot pri Böcku in Krebsu, a po dobah namesto po slikah, zato je stokrat hitrejša).
 // Združi mrežo, ki posluša zvok (b, d: verjetnost dobe in prve dobe, 50 na sekundo), in mrežo, ki bere tone (C[i].b, C[i].d). Tempo se spreminja počasi, zato posamezna napaka ne podre takta.
 const FPS = 50;
-export const OPT = { lo: 42, hi: 190, tight: 45, mid: 84, wide: 0.7, pw: 0.25, wn: 1, wa: 0.35, wd: 1, wda: 0.5, miss: -1.1, dist: 0.25, short: 6, odd: 8, three: -2 };
+export const OPT = { lo: 50, hi: 190, tight: 45, mid: 84, wide: 0.7, pw: 0.4, wn: 1, wa: 0.35, wd: 1, wda: 0.5, miss: -1.1, dist: 0.25, short: 6, odd: 8, three: -2 };
 const cl = (x, a, b) => Math.min(b, Math.max(a, x));
 // C: udarci z b in d; T: število slik; A = { b, d } iz zvoka ali null; tap: prve dobe, ki jih je človek natapkal
 export function bars(C, T, A = null, o = {}) {
