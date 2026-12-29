@@ -8,7 +8,8 @@ Zavrtiš dve kolesi: eno izbere pesem, drugo tonaliteto. Vsaka pesem, vsak posne
 
 - **Kolo**: potegneš kolo pesmi ali kolo durov in molov. Nič se ne ponovi, dokler ni bilo vse na vrsti. Vrti se tudi s pedalom ali tipkovnico (preslednica, PageDown, PageUp).
 - **Vadnica**: pesem razdeli na kratke dele in jih vadi po vrsti: desna, leva, obe, v tempu. Toni padajo na tipke, s prsti in po želji z notami. Štirje načini: *Pokaži* (zaigra), *Na uho* (frazo slišiš in jo poiščeš sam, pove samo višje ali nižje), *Počakaj* (gre naprej, ko zaigraš prav), *Skupaj* (igra drugo roko). Posluša prek mikrofona, MIDI ali tipk na zaslonu. Izvedbe z YouTuba se učiš po frazah, na uho; Gemini lahko pove, kaj v katerem delu počneta roki. Deli, ki se ponovijo, štejejo samo enkrat.
-- **Note iz posnetka**: iz zvočne datoteke ali lastnega posnetka klavirja napiše note, ton za tonom, z rokama, takti, akordi in tonaliteto. Vse se izračuna na napravi. Zapis se da popraviti (takt, tonaliteta, roka, posamezen ton), natisniti in shraniti kot MusicXML ali MIDI, iz njega pa takoj nastane vadnica v treh stopnjah: melodija in bas, brez okraskov, točno po posnetku.
+- **Note izvedb**: gumb Note pri vsaki všečkani izvedbi vodi do not pianista (opis videa, MuseScore) in odpre datoteko MIDI ali MusicXML; zapis ostane, kakršen je, doda se akord nad vsakim taktom in PDF. Akord, ki je na vrsti, je med igranjem vedno na vrhu.
+- **Note iz posnetka**: iz zvočne datoteke ali lastnega posnetka klavirja napiše note, ton za tonom, z rokama, takti, akordi in tonaliteto. Vse se izračuna na napravi. Zapis se da popraviti (takt, tonaliteta, roka, posamezen ton), shraniti kot PDF (A4, akord nad vsakim taktom), MusicXML ali MIDI, iz njega pa takoj nastane vadnica v treh stopnjah: melodija in bas, brez okraskov, točno po posnetku.
 - **Pesem**: izvirna tonaliteta, več klavirskih izvedb, zanka in hitrost, akordi v vsaki tonaliteti, spremljava, osem korakov učenja, opombe in posnetki.
 - **Sklopi**: Všečkane, Lahki bengerji, zbirke in tvoji izbori (kot playliste). Vsak gre lahko sam na kolo ali na postajo v Poslušaj.
 - **Poslušaj**: neprekinjene klavirske izvedbe. Všeček da pesem na kolo, »Ni zame« uči izbor. Glasba igra naprej tudi drugje v aplikaciji, »V ozadju« pa vrsto pošlje na seznam v YouTube Music.
@@ -44,6 +45,7 @@ Ureja se samo izvorna koda: `stran.html`, `app.css`, `js/` in `data/`. Datoteke 
 | `note/delavec.js`, `note/amt.js`, `note/beats.js` | delavec: zvok v tone in dobe |
 | `note/takt.js`, `note/mreza.js`, `note/dobnik.js`, `note/gru.js` | takti, roki in melodija z majhnimi mrežami |
 | `note/score.js`, `note/akordi.js` | ritem, predznaki, glasova, MusicXML in MIDI; akordi iz tonov |
+| `note/uvoz.js`, `note/pdf.js`, `js/papers.js` | uvoz MIDI in MusicXML; PDF brez knjižnic; gumb Note |
 | `note/m1`, `note/ort`, `note/verovio` | uteži mrež in knjižnici, naložijo se šele ob prvi rabi |
 | `js/hearing.js`, `js/drill.js`, `js/ear.js` | posluh, akordi na zahtevo, zaznava tonov in tonalitete |
 | `js/recorder.js`, `js/measure.js`, `js/coach.js` | posnetki, meritve (tempo, ustavljanja, glasnost, tonaliteta), nasvet |

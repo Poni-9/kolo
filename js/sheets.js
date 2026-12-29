@@ -13,4 +13,5 @@ export function links(text) {
   return [...out.values()].sort((a, b) => b.w - a.w).slice(0, 3);
 }
 export async function sheets(i) { if (!memo.has(i)) { const j = await get('videos?part=snippet&fields=items(snippet(description))&id=' + i); memo.set(i, links(j.items?.[0]?.snippet?.description)); } return memo.get(i); }
+export const muse = (v, s) => 'https://musescore.com/sheetmusic?text=' + encodeURIComponent(`${s.t} ${v?.c?.trim() || s.b}`.trim());
 export const lookup = (v, s) => 'https://www.google.com/search?q=' + encodeURIComponent(`${s.t} ${v?.c || s.b} piano sheet music`);

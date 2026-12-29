@@ -22,7 +22,7 @@ export function downs(p, q, { m = [4, 3], short = 3.4, odd = 3.9, wq = 0.57, thr
   return best;
 }
 export function measures(cur, nets, run, set = {}) {
-  const ed = set.ed || {}, gone = new Set(ed.d), notes = cur.N.filter(n => !gone.has(n.i)).map(n => ({ ...n, p: n.p + (ed.p?.[n.i] || 0), fix: ed.h?.[n.i] })), id = JSON.stringify(set.tap || 0);
+  const ed = set.ed || {}, gone = new Set(ed.d), notes = cur.N.filter(n => !gone.has(n.i)).map(n => ({ ...n, p: n.p + (ed.p?.[n.i] || 0), fix: ed.h?.[n.i] || n.h0 })), id = JSON.stringify(set.tap || 0); if (cur.G && !set.tap) return { notes, beats: cur.G.beats, downs: cur.G.downs, sure: true }; // uvožene note: dobe so že zapisane
   if (!cur.first.has(id)) {
     const C = clusters(graces(cur.N.map(n => ({ ...n }))).filter(n => !n.gr)), T = Math.ceil((cur.N[cur.N.length - 1].s + 1.5) * 50), A = cur.A; for (const c of C) { c.b = c.n.reduce((a, n) => a + n.b, 0) / c.n.length; c.d = c.n.reduce((a, n) => a + n.d, 0) / c.n.length; }
     const R = bars(C, T, A, set.tap ? { tap: set.tap, m: [4, 3, 2] } : {}); let B = R.beats, D = R.downs, sure = 1; if (B.length > 11 && !set.tap && nets.takt) {

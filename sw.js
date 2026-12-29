@@ -1,5 +1,5 @@
 // Aplikacija se odpre takoj iz shrambe naprave in dela brez interneta. Nova različica se pripravi v ozadju.
-const V = '4.0.3', C = 'kolo-' + V, SOUND = 'kolo-zvok-1', NOTE = 'kolo-note-1';
+const V = '4.1.0', C = 'kolo-' + V, SOUND = 'kolo-zvok-1', NOTE = 'kolo-note-1';
 const FILES = ['./', 'app/ostalo.js?v=' + V, 'note.html', 'app/note.js?v=' + V, 'app/note-delavec.js?v=' + V, 'app/poslusa.js', 'app/uho.js', 'manifest.webmanifest', 'icons/icon-192.png', ...['text', 'text2', 'narrow', 'narrow2', 'wide'].map(f => `font/${f}.woff2`)];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
@@ -21,7 +21,7 @@ const keep = async (name, req) => { const c = await caches.open(name), h = await
 // Deljenje iz drugih aplikacij: besedilo in povezave gredo v Dodaj, zvočna datoteka postane posnetek in se odpre pri notah
 async function shared(req) {
   const f = await req.formData(), z = f.getAll('zvok').find(x => x?.size), q = new URLSearchParams(); if (!z) { for (const k of ['title', 'text', 'url']) if (f.get(k)) q.set(k, f.get(k)); return Response.redirect('./?' + q, 303); }
-  const id = Date.now(), r = { id, s: '', n: z.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Zvok', k: 0, d: 0, b: new Blob([z], { type: z.type }), dat: 1 };
+  const id = Date.now(), r = { id, s: '', n: z.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Zvok', k: 0, d: 0, b: new Blob([z], { type: z.type }), dat: 1 }, x = z.name.match(/\.(midi?|kar|musicxml|xml|mxl)$/i)?.[1].toLowerCase() || (/midi/.test(z.type) ? 'mid' : /musicxml/.test(z.type) ? 'musicxml' : ''); if (x) r.x = x;
   await new Promise((ok, no) => { const o = indexedDB.open('kolo-posnetki', 1); o.onupgradeneeded = () => o.result.createObjectStore('r', { keyPath: 'id' }); o.onerror = () => no(o.error); o.onsuccess = () => { const d = o.result, t = d.transaction('r', 'readwrite'); t.objectStore('r').put(r); t.oncomplete = () => { d.close(); ok(); }; t.onerror = t.onabort = () => { d.close(); no(t.error); }; }; });
   return Response.redirect('./note.html#r=' + id, 303);
 }

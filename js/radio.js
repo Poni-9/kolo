@@ -8,6 +8,7 @@ import { best } from './rank.js';
 import { canSearch, sync, playlist, prepare, signed, search } from './tube.js';
 import { identify } from './brain.js';
 import { connect, WHY } from './songpage.js';
+import { papers, noted } from './papers.js';
 
 const ST = [
   ['zame', 'Zame', null, ''], ['nove', 'Nove izvedbe', null, ''], ['lahke', 'Lahki bengerji', null, 'lahki in lepi bengerji za začetek: par akordov, spevna melodija, ki jo pozna vsak'], ['moje', 'Moje pesmi', null, ''], ['fav', 'Všečkane', null, ''],
@@ -91,7 +92,7 @@ function restart() { R.q = []; R.i = -1; R.fails = 0; R.hold = false; say(''); $
 
 // ---------- Prikaz ----------
 function show(empty) {
-  const s = now(), x = st(), v = s && !empty ? piano(s).find(y => y.i === R.q[R.i]?.v) || piano(s)[0] : null; for (const b of ['r-no', 'r-like', 'r-alt', 'r-uci']) $(b).disabled = !s || empty; $('r-prev').disabled = R.i < 1; $('r-next').disabled = !!empty && !s;
+  const s = now(), x = st(), v = s && !empty ? piano(s).find(y => y.i === R.q[R.i]?.v) || piano(s)[0] : null; for (const b of ['r-no', 'r-like', 'r-alt', 'r-uci', 'r-not']) $(b).disabled = !s || empty; $('r-prev').disabled = R.i < 1; $('r-next').disabled = !!empty && !s;
   $('r-link').hidden = canSearch() || !(empty || R.i > 12);
   if (!s || empty) {
     $('r-t').textContent = x[0] === 'nove' ? 'Novih izvedb še ni' : x[0] === 'moje' ? 'Na kolesu še ni posnetkov' : x[0] === 'fav' ? 'Všečkanih še ni' : own(x) ? 'V tem izboru ni posnetkov' : x[0] === 'lastna' && !S.dev.wish ? 'Kaj bi poslušal?' : 'Tu je zmanjkalo pesmi';
@@ -109,7 +110,7 @@ export function initRadio() {
   const clip = () => { $('r-clip').setAttribute('aria-checked', !!S.dev.clip); $('r-cw').hidden = !S.dev.clip; };
   hook('poslusaj', { enter() { small(false); R.on = true; chips(); clip(); $('r-own').hidden = st()[0] !== 'lastna'; $('r-q').value = S.dev.wish || ''; prepare().catch(() => {}); if (now()) { show(); queue(); if (tube.id && tube.id === R.q[R.i].v) { if (!tube.playing) tube.resume(); } else play(); } else restart(); }, leave(to) { if (tube.playing && !['vaja', 'uci'].includes(to)) small(true); else off(); } });
   document.addEventListener('tiho', e => { if (e.detail !== tube && mini()) off(); });
-  $('m-like').onclick = () => { const s = now(); $('r-like').click(); const x = s && song(s.id); if (x) toast((x.fav ? 'Na kolesu in med Všečkanimi: ' : x.on ? 'Umaknjeno iz Všečkanih: ' : 'Umaknjeno s kolesa: ') + s.t); }; $('m-next').onclick = next; $('m-off').onclick = off; $('r-bg').onclick = background; $('r-uci').onclick = () => { const s = now(); if (!s) return; if (!s.on) { putOn(s.id, 1); toast('Na kolesu: ' + s.t); } go('uci', { id: s.id, video: (piano(s).find(y => y.i === R.q[R.i].v) || piano(s)[0])?.i }); };
+  $('m-like').onclick = () => { const s = now(); $('r-like').click(); const x = s && song(s.id); if (x) toast((x.fav ? 'Na kolesu in med Všečkanimi: ' : x.on ? 'Umaknjeno iz Všečkanih: ' : 'Umaknjeno s kolesa: ') + s.t); }; $('m-next').onclick = next; $('m-off').onclick = off; $('r-bg').onclick = background; const here = s => (piano(s).find(y => y.i === R.q[R.i].v) || piano(s)[0])?.i; $('r-uci').onclick = () => { const s = now(); if (!s) return; if (!s.on) { putOn(s.id, 1); toast('Na kolesu: ' + s.t); } const v = here(s), n = noted(s, v); go('uci', { id: s.id, video: v, v: n ? 'pos3:' + n.id : 'vid' }); }; $('r-not').onclick = () => { const s = now(); if (!s) return; if (!s.fav && !s.on) { putOn(s.id, 1); toast('Na kolesu: ' + s.t); } papers(s.id, here(s)); };
   $('r-st').onclick = e => { const b = e.target.closest('[data-st]'); if (!b) return; dev({ st: b.dataset.st }); chips(); restart(); };
   $('r-own').onsubmit = e => { e.preventDefault(); const q = $('r-q').value.trim(); if (!q) return; if (!canSearch() && !S.dev.gkey) return connect('Za izbor po želji aplikacija išče po YouTubu.'); dev({ wish: q }); R.wait[tag()] = 0; $('r-q').blur(); restart(); };
   $('r-clip').onclick = () => { dev({ clip: S.dev.clip ? 0 : 1 }); clip(); if (S.dev.clip) { toast('Od vsake pesmi slišiš pol minute iz sredine.'); if (now() && tube.id) play(); } else tube.whole(); };

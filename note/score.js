@@ -1,3 +1,4 @@
+import { every } from './akordi.js';
 // Iz tonov s časi v notni zapis: dobe in takti, ritem na mrežo, roki, tonaliteta, imena tonov, MusicXML in MIDI. Brez zunanjih knjižnic, zato gre preizkusiti po delih.
 export const Q = 24; // delov na dobo: deljivo z 8, 6, 4 in 3
 const med = L => { const S = [...L].sort((a, b) => a - b); return S.length ? S[S.length >> 1] : 0; }, mod = (a, n) => ((a % n) + n) % n;
@@ -72,7 +73,13 @@ export function hands(E, w = W) {
 // Pogostost tonov v duru in molu (logaritem), izmerjena na 909 pop pesmih in 157 skladbah s pravimi notami; predznake zadene v 98 % oziroma 96 %
 const DUR = [-1.606, -5.487, -2.027, -5.143, -1.962, -2.375, -4.688, -1.607, -4.627, -2.109, -4.625, -2.612], MOL = [-1.643, -4.574, -2.425, -1.939, -4.544, -2.119, -4.583, -1.71, -2.525, -4.148, -2.089, -3.803];
 const weigh = (h, n) => { h[n.p % 12] += Math.min(1.5, n.e - n.s) * (0.4 + n.v / 127); }, fit = h => { const s = h.reduce((a, b) => a + b) || 1; return Array.from({ length: 24 }, (_, k) => { const T = k > 11 ? MOL : DUR; let v = 0; for (let i = 0; i < 12; i++) v += h[(i + k) % 12] * T[i]; return v / s; }); };
-export function keyOf(notes) { const h = Array(12).fill(0); for (const n of notes) weigh(h, n); const f = fit(h); return f.indexOf(Math.max(...f)); }
+export function keyOf(notes) { const h = Array(12).fill(0); for (const n of notes) weigh(h, n); const f = fit(h), k = f.indexOf(Math.max(...f)); return modeOf(notes, k > 11 ? (k + 3) % 12 : k); }
+// Predznaki so znani: dur ali vzporedni mol? Odločijo bas na koncu in začetku, vodilni ton in kaj je najpogosteje v basu (69 od 72 skladb; samo po pogostosti tonov 52)
+export function modeOf(notes, dur) {
+  if (!notes.length) return dur; const mol = (dur + 9) % 12, h = Array(12).fill(0), b = Array(12).fill(0), S = [...notes].sort((x, y) => x.s - y.s), low = L => L.reduce((x, y) => (y.p < x.p ? y : x)).p % 12, on = p => (p === mol) - (p === dur); for (const n of notes) weigh(h, n);
+  for (let i = 0; i < S.length;) { let j = i, l = S[i]; while (j < S.length && S[j].s - S[i].s < 0.05) { if (S[j].p < l.p) l = S[j]; j++; } if (l.p < 60) b[l.p % 12] += Math.min(1.5, l.e - l.s); i = j; }
+  const t = S[S.length - 1].s, up = h[(mol + 11) % 12], v = 2 * on(low(S.filter(n => n.s > t - 0.6))) + 0.8 * on(low(S.filter(n => n.s < S[0].s + 2))) + 8 * (up / (up + h[(mol + 10) % 12] + 1e-6) - 0.17) + 4 * (b[mol] - b[dur]) / (b.reduce((x, y) => x + y) || 1); return v > 0 ? 12 + mol : dur;
+}
 // Pesem se lahko prestavi: tonaliteta po taktih z visoko ceno za spremembo. Vrne [[takt, tonaliteta], …]
 export function keysOf(groups, cost = 5) {
   const n = groups.length; if (!n) return [[0, 0]]; const F = groups.map(g => { const h = Array(12).fill(0); for (const x of g) weigh(h, x); return g.length ? fit(h) : Array(24).fill(0); }), B = []; let V = F[0];
@@ -84,9 +91,12 @@ export function keysOf(groups, cost = 5) {
 const FIFTHS = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5]; // duri: predznaki od C naprej; H ima 5 višajev, Des 5 nižajev, Fis/Ges 6
 export const signs = k => FIFTHS[k > 11 ? (k + 3) % 12 : k];
 const LET = 'CDEFGAB', PURE = [0, 2, 4, 5, 7, 9, 11], LINE = [0, 2, 4, -1, 1, 3, 5]; // mesto črke na kvintnem traku
-export function spell(p, f, mol, up) { // f: predznaki; izbere ime, ki je na kvintnem traku najbližje tonaliteti
-  let best = null; for (let l = 0; l < 7; l++) for (let a = -2; a < 3; a++) { if (mod(PURE[l] + a, 12) !== p % 12) continue; const pos = LINE[l] + 7 * a - f, c = mol ? 4.5 : 2.6, d = Math.abs(pos - c) + (Math.abs(a) > 1 ? 4 : 0) - (up != null && a ? (up === a > 0 ? 0.8 : 0) : 0); if (!best || d < best.d) best = { d, l, a }; } return { step: LET[best.l], alter: best.a, oct: Math.floor((p - best.a) / 12) - 1 };
+export function spell(p, f, mol, up, not = '') { // f: predznaki; izbere ime, ki je na kvintnem traku najbližje tonaliteti
+  let best = null; for (let l = 0; l < 7; l++) for (let a = -2; a < 3; a++) { if (mod(PURE[l] + a, 12) !== p % 12 || LET[l] === not) continue; const pos = LINE[l] + 7 * a - f, c = mol ? 4.5 : 2.6, d = Math.abs(pos - c) + (Math.abs(a) > 1 ? 4 : 0) - (up != null && a ? (up === a > 0 ? 0.8 : 0) : 0); if (!best || d < best.d) best = { d, l, a }; } return { step: LET[best.l], alter: best.a, oct: Math.floor((p - best.a) / 12) - 1 };
 }
+
+// Sozvok: dva tona pol tona narazen ne smeta stati na isti črti (B in H postaneta Ais in H ali B in Ces)
+export function spellAll(P, f, mol, up) { const N = P.map(p => spell(p, f, mol, up)), far = x => Math.abs(LINE[LET.indexOf(x.step)] + 7 * x.alter - f - (mol ? 4.5 : 2.6)) + (Math.abs(x.alter) > 1 ? 4 : 0); for (let i = 1; i < N.length; i++) if (N[i].step === N[i - 1].step && N[i].oct === N[i - 1].oct && P[i] !== P[i - 1]) { const a = spell(P[i], f, mol, up, N[i].step), b = spell(P[i - 1], f, mol, up, N[i].step), free = i < 2 || b.step !== N[i - 2].step || b.oct !== N[i - 2].oct; if (free && far(b) + far(N[i]) < far(a) + far(N[i - 1])) N[i - 1] = b; else N[i] = a; } return N; }
 
 // ---------- Trajanja: dvodelna doba je četrtinka (24), tridelna je četrtinka s piko (24 = tri osminke) ----------
 const T2 = [[96, 'whole', 0], [72, 'half', 1], [48, 'half', 0], [36, 'quarter', 1], [24, 'quarter', 0], [18, 'eighth', 1], [12, 'eighth', 0], [6, '16th', 0], [3, '32nd', 0]], TRI = [[16, 'quarter', 0], [8, 'eighth', 0], [4, '16th', 0], [2, '32nd', 0], [1, '64th', 0]];
@@ -138,32 +148,48 @@ export function score({ notes, beats, downs, pedal = [] }, set = {}) {
   const S = engrave(E, bars, { tri, tern: R.tern }), inBar = bars.map(() => []); for (const e of E) inBar[S.at(e.q)].push(...e.n); S.keys = set.k != null ? [[0, set.k]] : keysOf(inBar); const beat = med(B.slice(1).map((b, i) => b - B[i]));
   return { ...S, usual, B, N, time, pedal: P.map(([a, z]) => [toQ(a), toQ(z)]), tempo: 60 / beat, start: time(bars[0].b * Q) };
 }
+
 // Že urejeno gradivo vadnice → isti zapis. notes: [doba, dolžina v dobah, višina, roka, …], bars: [[prva doba, dob], …]
 export function fromLesson({ notes, bars, k, ch = [], tri = false }, a = 0, z = bars.length) {
   const o = bars[a][0], M = new Map(), T = new Set(); notes.forEach((n, i) => { const q = Math.round((n[0] - o) * Q); if (n[0] < o - 0.01 || (bars[z] && n[0] >= bars[z][0] - 0.01)) return; const e = M.get(q) || M.set(q, { q, n: [] }).get(q); e.n.push({ i, p: n[2], h: n[3], end: q + n[1] * Q }); if (!tri && q % 6 && q % 3) T.add(Math.floor(q / Q)); }); const E = [...M.values()].sort((x, y) => x.q - y.q); for (const e of E) e.n.sort((x, y) => x.p - y.p);
-  return { ...engrave(E, bars.slice(a, z).map(([b, m]) => ({ b: b - o, m })), { tri, tern: T, keys: [[0, k]] }), usual: bars[a][1], pedal: [], tempo: 0, words: ch.filter(([q]) => q >= o - 0.01 && (!bars[z] || q < bars[z][0] - 0.01)).map(([q, t]) => [Math.round((q - o) * Q), t]) };
+  return { ...engrave(E, bars.slice(a, z).map(([b, m]) => ({ b: b - o, m })), { tri, tern: T, keys: [[0, k]] }), usual: bars[a][1], pedal: [], tempo: 0, words: every(ch, bars.slice(a, z)).map(([q, t]) => [Math.round((q - o) * Q), t]) };
 }
 
 // ---------- MusicXML ----------
 const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), CLEF = { G: '<sign>G</sign><line>2</line>', F: '<sign>F</sign><line>4</line>' };
 export const PREFIX = 'n'; // id note v zapisu: n<številka tona>, vezani deli dobijo še -<takt>-<mesto>
-export function xml(S, { title = '', by = '', shift = 0, pedal = false } = {}) {
-  const X = [], prev = { r: null, l: null }; let f = 0, mol = false, sig = '', cl = { r: '', l: '' };
+const KIND = { '': 'major', m: 'minor', 7: 'dominant', maj7: 'major-seventh', m7: 'minor-seventh', sus4: 'suspended-fourth', sus2: 'suspended-second', dim: 'diminished', m7b5: 'half-diminished', aug: 'augmented', 6: 'major-sixth' };
+// Akord za druge programe za note: s pravim pomenom, da ga znajo tudi prestaviti
+const harmony = ({ r, q, b }, f, mol) => { const S = (p, n) => { const x = spell(60 + p, f, mol); return `<${n}><${n}-step>${x.step}</${n}-step>${x.alter ? `<${n}-alter>${x.alter}</${n}-alter>` : ''}</${n}>`; }; return `${S(r, 'root')}<kind text="${q}">${KIND[q] || 'other'}</kind>${b >= 0 ? S(b, 'bass') : ''}`; };
+// Presledki za imenom: Verovio meri s svojo, ožjo pisavo, zato bi se sosednja akorda sicer dotaknila
+const over = (t, c, at, out, f, mol) => `<harmony placement="above">${out && c ? harmony(c, f, mol) : `<root><root-step text="${esc(t)}${'\u00a0'.repeat(Math.round(t.length * 0.6))}">C</root-step></root><kind text="">none</kind>`}${at ? `<offset>${at}</offset>` : ''}<staff>1</staff></harmony>`;
+// Akordi nad takte v že napisane note: W[takt] = [[odmik v delih, ime, akord], …]
+export function above(src, W, out, k = 0) { const a = src.search(/<part[\s>]/), z = src.indexOf('</part>', a); let i = -1; return src.slice(0, a) + src.slice(a, z).replace(/<measure\b[^>]*>(?:\s*<attributes>[\s\S]*?<\/attributes>)?/g, m => { i++; return m + (W[i] || []).map(([at, t, c]) => over(t, c, at, out, signs(k), k > 11)).join(''); }) + src.slice(z); }
+// out: zapis za druge programe; sicer za risanje, kjer akord nosi slovensko ime
+// Predznaki pred notami: velja, kar je zapisano na začetku vrste, nato zadnji predznak na isti črti v tem taktu. Vezan ton ga ne ponovi.
+const SIGN = { '-2': 'flat-flat', '-1': 'flat', 0: 'natural', 1: 'sharp', 2: 'double-sharp' }, ROW = 'FCGDAEB';
+export const inKey = (step, f) => (f > 0 ? (ROW.indexOf(step) < f ? 1 : 0) : ROW.indexOf(step) > 6 + f ? -1 : 0);
+export function reader(f) { // vrne funkcijo, ki za vsako noto po vrsti pove, kateri predznak mora biti pred njo
+  let now = new Map(), before = new Map(); return { bar(g) { before = new Map([...now].filter(([k, a]) => a !== inKey(k[0], f))); now = new Map(); f = g; }, sign(step, oct, alter, tied) { const k = step + oct, a = now.get(k) ?? inKey(step, f), was = before.get(k); if (tied && a !== alter) return ''; now.set(k, alter); if (a !== alter) return `<accidental>${SIGN[alter]}</accidental>`; if (was != null && was !== alter && !tied) { before.delete(k); return `<accidental cautionary="yes" parentheses="yes">${SIGN[alter]}</accidental>`; } return ''; } };
+}
+export function xml(S, { title = '', by = '', shift = 0, pedal = false, out = false } = {}) {
+  const X = [], names = new Map(), see = { r: reader(0), l: reader(0) }, prev = { r: null, l: null }; let f = 0, mol = false, sig = '', cl = { r: '', l: '' };
   S.bars.forEach((B, b) => {
     const kk = S.keys.find(k => k[0] === b), sg = B.m + (S.tri ? 't' : ''); let s = `<measure number="${b + 1}">`, a = ''; if (kk || !b) { const k0 = (kk || S.keys[0])[1], k = (k0 > 11 ? 12 : 0) + mod(k0 + shift, 12); f = signs(k); mol = k > 11; a += `<key><fifths>${f}</fifths><mode>${mol ? 'minor' : 'major'}</mode></key>`; }
     if (sg !== sig) { a += `<time><beats>${S.tri ? B.m * 3 : B.m}</beats><beat-type>${S.tri ? 8 : 4}</beat-type></time>`; sig = sg; } if (!b) a += '<staves>2</staves>'; for (const [h, n] of [['r', 1], ['l', 2]]) if (cl[h] !== B['c' + h]) { a += `<clef number="${n}">${CLEF[B['c' + h]]}</clef>`; cl[h] = B['c' + h]; }
-    if (a) s += `<attributes>${b ? '' : `<divisions>${S.tri ? Q / 3 * 2 : Q}</divisions>`}${a}</attributes>`; if (!b && S.tempo) s += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${S.tri ? '<beat-unit-dot/>' : ''}<per-minute>${Math.round(S.tempo)}</per-minute></metronome></direction-type><staff>1</staff></direction>`;
+    see.r.bar(f); see.l.bar(f); if (a) s += `<attributes>${b ? '' : `<divisions>${S.tri ? Q / 3 * 2 : Q}</divisions>`}${a}</attributes>`; if (!b && S.tempo) s += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>${S.tri ? '<beat-unit-dot/>' : ''}<per-minute>${Math.round(S.tempo)}</per-minute></metronome></direction-type><staff>1</staff></direction>`;
     if (pedal) for (const [x, z] of S.pedal) for (const [q, t] of [[x, 'start'], [z, 'stop']]) if (S.at(q) === b && q >= B.b * Q) s += `<direction placement="below"><direction-type><pedal type="${t}" line="no" sign="yes"/></direction-type><offset>${Math.round(q - B.b * Q)}</offset><staff>2</staff></direction>`;
-    for (const [q, t] of S.words || []) if (S.at(q) === b) s += `<direction placement="above"><direction-type><words font-weight="bold" font-style="normal">${esc(t)}</words></direction-type><offset>${Math.round(q - B.b * Q)}</offset><staff>1</staff></direction>`;
+    for (const [q, t, c] of S.words || []) if (S.at(q) === b) s += over(t, c, Math.round(q - B.b * Q), out, f, mol);
     for (const h of ['r', 'l']) {
-      const G = B[h], beam = beams(G, B.m, S.tri); if (h === 'l') s += `<backup><duration>${B.m * Q}</duration></backup>`; const v = h === 'r' ? 1 : 5, st = h === 'r' ? 1 : 2; let tup = null; const name = n => { const p = n.p + shift, w = prev[h], q = spell(p, f, mol, w == null || p === w ? null : p > w); return `<pitch><step>${q.step}</step>${q.alter ? `<alter>${q.alter}</alter>` : ''}<octave>${q.oct}</octave></pitch>`; };
+      const G = B[h], beam = beams(G, B.m, S.tri); if (h === 'l') s += `<backup><duration>${B.m * Q}</duration></backup>`; const v = h === 'r' ? 1 : 5, st = h === 'r' ? 1 : 2; let tup = null, sg = ''; const name = (n, tied, q) => { sg = see[h].sign(q.step, q.oct, q.alter, tied); return `<pitch><step>${q.step}</step>${q.alter ? `<alter>${q.alter}</alter>` : ''}<octave>${q.oct}</octave></pitch>`; };
       G.forEach((g, i) => {
         const beat = Math.floor(g.p / Q), nx = G[i + 1], open = g.tup && tup !== beat, close = g.tup && (!nx || Math.floor(nx.p / Q) !== beat || !nx.tup), dur = `<duration>${g.d}</duration>`; if (g.tup) tup = beat;
         const tail = `<voice>${v}</voice><type>${g.type}</type>${g.dot ? '<dot/>' : ''}`, tm = g.tup ? `<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>` : '', tn = (open ? '<tuplet type="start" bracket="yes"/>' : '') + (close ? '<tuplet type="stop"/>' : '');
         if (!g.n.length) { const full = g.d === B.m * Q; s += `<note><rest${full ? ' measure="yes"' : ''}/>${dur}<voice>${v}</voice>${full ? '' : `<type>${g.type}</type>${g.dot ? '<dot/>' : ''}`}${tm}<staff>${st}</staff>${tn ? `<notations>${tn}</notations>` : ''}</note>`; return; }
-        if (!g.tie) for (const n of g.n) for (const x of n.pre || []) s += `<note id="${PREFIX}${x.i}"><grace slash="yes"/>${name(x)}<voice>${v}</voice><type>eighth</type><staff>${st}</staff></note>`;
-        g.n.forEach((n, j) => { const q = name(n); if (j === g.n.length - 1) prev[h] = n.p + shift; const nt = (g.tie ? '<tied type="stop"/>' : '') + (g.go ? '<tied type="start"/>' : '') + (j ? '' : tn) + (g.st && !j ? '<articulations><staccato/></articulations>' : '') + (g.arp ? '<arpeggiate/>' : '');
-          s += `<note id="${PREFIX}${n.i}${g.tie ? `-${b}-${g.p}` : ''}">${j ? '<chord/>' : ''}${q}${dur}${g.tie ? '<tie type="stop"/>' : ''}${g.go ? '<tie type="start"/>' : ''}${tail}${tm}<staff>${st}</staff>${j ? '' : (beam[i] || []).map((t, z) => `<beam number="${z + 1}">${t}</beam>`).join('')}${nt ? `<notations>${nt}</notations>` : ''}</note>`; });
+        if (!g.tie) for (const n of g.n) for (const x of n.pre || []) s += `<note id="${PREFIX}${x.i}"><grace slash="yes"/>${name(x, 0, spell(x.p + shift, f, mol, x.p < n.p))}<voice>${v}</voice><type>eighth</type>${sg}<staff>${st}</staff></note>`;
+        const w = prev[h], top = g.n[g.n.length - 1].p + shift, A = g.tie ? g.n.map(n => names.get(n)) : spellAll(g.n.map(n => n.p + shift), f, mol, w == null || top === w ? null : top > w); g.n.forEach((n, j) => names.set(n, A[j]));
+        g.n.forEach((n, j) => { const q = name(n, g.tie, A[j]); if (j === g.n.length - 1) prev[h] = n.p + shift; const nt = (g.tie ? '<tied type="stop"/>' : '') + (g.go ? '<tied type="start"/>' : '') + (j ? '' : tn) + (g.st && !j ? '<articulations><staccato/></articulations>' : '') + (g.arp ? '<arpeggiate/>' : '');
+          s += `<note id="${PREFIX}${n.i}${g.tie ? `-${b}-${g.p}` : ''}">${j ? '<chord/>' : ''}${q}${dur}${g.tie ? '<tie type="stop"/>' : ''}${g.go ? '<tie type="start"/>' : ''}${tail}${sg}${tm}<staff>${st}</staff>${j ? '' : (beam[i] || []).map((t, z) => `<beam number="${z + 1}">${t}</beam>`).join('')}${nt ? `<notations>${nt}</notations>` : ''}</note>`; });
       });
     }
     X.push(s + '</measure>');

@@ -7,6 +7,7 @@
 | `m1/uho.onnx` | [Basic Pitch](https://github.com/spotify/basic-pitch), Spotify | Apache 2.0 (`BasicPitch-Apache-2.0.txt`, `BasicPitch-NOTICE.txt`) | nespremenjeno |
 | `ort/` | [onnxruntime-web](https://github.com/microsoft/onnxruntime) 1.31.1, Microsoft | MIT (`onnxruntime-MIT.txt`) | nespremenjeno |
 | `verovio/` | [Verovio](https://github.com/rism-digital/verovio/tree/version-6.5.0) 6.5.0, RISM Digital Center | LGPL 3.0 (`Verovio-LGPL-3.0.txt`, `GPL-3.0.txt`) | nespremenjeno, naloži se kot ločena knjižnica in se da zamenjati; notne pisave v njej so pod SIL OFL |
+| `m1/crke.json` | obrisi črk [Archivo](https://github.com/Omnibus-Type/Archivo) in not Leipzig (iz Verovia) za PDF | SIL OFL 1.1 (`../../font/OFL.txt`) | samo potrebni znaki |
 
 `m1/mreze.bin` (roki, dobe, takti, melodija) in `m1/prsti.bin` (prsti) so majhne mreže, naučene za to aplikacijo.
 

@@ -3,6 +3,10 @@ import { mod } from '../js/theory.js';
 
 const K = [['', [0, 4, 7], 0], ['m', [0, 3, 7], 0], ['7', [0, 4, 7, 10], 0.1], ['maj7', [0, 4, 7, 11], 0.12], ['m7', [0, 3, 7, 10], 0.1], ['sus4', [0, 5, 7], 0.12], ['sus2', [0, 2, 7], 0.14], ['dim', [0, 3, 6], 0.2], ['m7b5', [0, 3, 6, 10], 0.2], ['aug', [0, 4, 8], 0.3], ['6', [0, 4, 7, 9], 0.24]];
 export const W = { bas: 0.42, prvi: 0.06, terca: 0.15, tuj: 0.62, manjka: 0.08, sus: 0.3, takt: 0.12, pol: 0.3, doba: 0.8, mel: 0.15, lestvica: 0.08 }; // uglašeno na 60 pesmih zbirke POP909
+// Isti toni, preprostejše ime: Des sus4 z Ges v basu je Ges sus2, C6 z A v basu je Am7
+const tidy = c => { const d = c.b < 0 ? -1 : mod(c.b - c.r, 12); return c.q === 'sus4' && d === 5 ? { r: c.b, q: 'sus2', b: -1 } : c.q === 'sus2' && d === 7 ? { r: c.b, q: 'sus4', b: -1 } : c.q === '6' && d === 9 ? { r: c.b, q: 'm7', b: -1 } : c; };
+// Akord nad vsakim taktom, tudi če se ne spremeni: ch in rezultat sta [[doba, akord], …]
+export function every(ch, bars, empty = () => false) { const out = []; let j = -1, i = 0; for (const [b, m] of bars) { while (ch[j + 1] && ch[j + 1][0] <= b + 0.01) j++; if (j >= 0 && !empty(i)) out.push([b, ch[j][1]]); i++; for (let k = j + 1; ch[k] && ch[k][0] < b + m - 0.01; k++) out.push(ch[k]); } return out; }
 // notes: [doba, dolžina, višina, roka, jakost, prst, melodija, kako dolgo zveni], bars: [[prva doba, dob]] → [[doba, { r, q, b }], …]
 export function chords(notes, bars, key = -1, w = W) {
   const z = bars[bars.length - 1], n = z[0] + z[1], C = Array.from({ length: n }, () => new Float64Array(12)), B = Array.from({ length: n }, () => [999, 0]), S = [], from = [], at = new Map(bars.flatMap(([q, m]) => Array.from({ length: m }, (_, i) => [q + i, i ? (m % 2 === 0 && i === m / 2 ? w.pol : w.doba) : w.takt]))), scale = key < 0 ? null : new Set((key > 11 ? [0, 2, 3, 5, 7, 8, 10, 11] : [0, 2, 4, 5, 7, 9, 11]).map(x => mod(x + key, 12)));
@@ -16,7 +20,7 @@ export function chords(notes, bars, key = -1, w = W) {
   let i = D.indexOf(Math.max(...D)); const P = Array(n); for (let b = n - 1; b >= 0; b--) { P[b] = i; if (from[b]) i = from[b][i]; }
   const out = []; for (let b = 0; b < n;) {
     let e = b, a = b; const L = new Map(); while (e < n && P[e] === P[b]) { if (B[e][0] < 999) L.set(B[e][0] % 12, (L.get(B[e][0] % 12) || 0) + B[e][1]); e++; } while (a < e && !C[a].some(x => x)) a++; // pavza pred prvim tonom še nima akorda
-    if (a < e) { const j = J[P[b]], lo = [...L].sort((a, c) => c[1] - a[1])[0]?.[0] ?? -1; out.push([b ? b : a, { r: j.r, q: j.q, b: lo >= 0 && lo !== j.r && j.t.has(lo) && (L.get(j.r) || 0) < L.get(lo) * 0.5 ? lo : -1 }]); } b = e;
+    if (a < e) { const j = J[P[b]], lo = [...L].sort((a, c) => c[1] - a[1])[0]?.[0] ?? -1; out.push([b ? b : a, tidy({ r: j.r, q: j.q, b: lo >= 0 && lo !== j.r && j.t.has(lo) && (L.get(j.r) || 0) < L.get(lo) * 0.5 ? lo : -1 })]); } b = e;
   }
   return out;
 }

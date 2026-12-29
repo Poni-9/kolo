@@ -21,6 +21,8 @@ export const KEYS = [
 });
 // Na kolesu sta dur in mol z istim osnovnim tonom soseda, kot bela in črna tipka
 export const ORDER = KEYS.slice(0, 12).flatMap((k, i) => [k, KEYS[i + 12]]);
+// Fis-dur ima lahko šest višajev namesto šestih nižajev: f je število predznakov v uvoženih notah
+export const TWIN = { 6: 'Fis-dur', 15: 'dis-mol', 1: 'Cis-dur', 22: 'ais-mol', 11: 'Ces-dur', 20: 'as-mol' }, twin = (k, f) => (f > 5 && [6, 15, 1, 22].includes(k) ? 1 : f < -6 && [11, 20].includes(k) ? -1 : 0);
 export const FIFTHS = Array.from({ length: 12 }, (_, i) => (i * 7) % 12);
 export const color = (k, l = 0.8, c = 0.14) => `oklch(${l} ${c} ${KEYS[k].hue})`;
 
@@ -37,8 +39,8 @@ export function parseKey(text) {
 }
 
 const flatKey = k => KEYS[k].scale.some(n => /^(Es|As|B|Des|Ges|Ces)$/.test(n));
-export function noteName(pc, k = 0) {
-  pc = mod(pc, 12);
+export function noteName(pc, k = 0, sh = 0) {
+  pc = mod(pc, 12); if (sh) return (sh > 0 ? SHARP : FLAT)[pc];
   const K = KEYS[k], own = K.scale.find(n => PC[n.toLowerCase()] === pc); if (own) return own;
   if (K.mol) return (mod(pc - K.pc, 12) === 1 ? FLAT : SHARP)[pc]; // v molu so zunanji toni zvišani (vodilni ton, dominante), le druga stopnja je znižana
   return (flatKey(k) || (k === 0 && pc === 10) ? FLAT : SHARP)[pc];
@@ -57,14 +59,23 @@ export function parseChord(x) {
 }
 // Slovenski zapis (tako ga piše človek): B je znižani H; razume tudi Bb, C#, Eb
 export function parseChordSl(x) {
-  const R = '(Cis|Des|Dis|Es(?!us)|Fis|Ges|Gis|As(?!us)|Ais|Ces|[A-H])([#b]?)';
+  const R = '(Cis|Des|Dis|Es(?!us)|Eis|Fes|Fis|Ges|Gis|As(?!us)|Ais|Ces|His|[A-H])([#b]?)';
   const m = String(x ?? '').trim().replace(/♭/g, 'b').replace(/♯/g, '#').match(new RegExp(`^${R}((?!is|es)[^/]*)(?:/${R})?$`));
   if (!m) return null;
   const pc = (l, a) => (l === 'B' && a === 'b' ? 10 : mod(PC[l.toLowerCase()] + (a === '#' ? 1 : a === 'b' ? -1 : 0), 12));
   return { r: pc(m[1], m[2]), q: Q(m[3]), b: m[4] ? pc(m[4], m[5]) : -1 };
 }
-export const chordParts = (c, k) => ({ root: noteName(c.r, k), q: c.q.replace(/dim7?/, x => (x === 'dim7' ? '°7' : '°')).replace('m7b5', 'ø').replace('aug', '+'), bass: c.b >= 0 ? noteName(c.b, k) : '' });
+// Bas se piše po akordu, ne po tonaliteti: terca A-dura je Cis tudi v F-duru, zato A/Cis in ne A/Des
+const LET = 'CDEFGAH', NAT = [0, 2, 4, 5, 7, 9, 11], TONE = ['C', 'D', 'E', 'F', 'G', 'A', 'H'];
+function bassName(b, r, q, k, sh) {
+  const root = noteName(r, k, sh), d = mod(b - r, 12), up = d === 3 || d === 4 ? 2 : d === 7 || (d === 6 && /dim|b5/.test(q)) || (d === 8 && /aug|#5/.test(q)) ? 4 : d === 10 || d === 11 || (d === 9 && /dim7/.test(q)) ? 6 : d === 9 ? 5 : d === 5 ? 3 : d === 2 ? 1 : -1; if (up < 0) return noteName(b, k, sh);
+  const l = (LET.indexOf(root === 'B' ? 'H' : root[0]) + up) % 7, a = mod(b - NAT[l] + 6, 12) - 6, t = TONE[l]; if (Math.abs(a) > 1) return noteName(b, k, sh);
+  return !a ? t : a > 0 ? t + 'is' : t === 'H' ? 'B' : t + (/[EA]/.test(t) ? 's' : 'es');
+}
+export const chordParts = (c, k, sh = 0) => ({ root: noteName(c.r, k, sh), q: c.q.replace(/dim7?/, x => (x === 'dim7' ? '°7' : '°')).replace('m7b5', 'ø').replace('aug', '+'), bass: c.b >= 0 ? bassName(c.b, c.r, c.q, k, sh) : '' });
 export const chordText = (c, k) => { const p = chordParts(c, k); return p.root + p.q + (p.bass ? '/' + p.bass : ''); };
+// Za branje med igranjem: »Ges sus2«, ne »Gessus2«. sh: note so zapisane z višaji (1) ali nižaji (−1), čeprav aplikacija to tonaliteto piše drugače
+export const chordLabel = (c, k, sh = 0) => { const p = chordParts(c, k, sh); return p.root + (/s$/.test(p.root) && /^[a-ln-z]|^maj/.test(p.q) ? ' ' : '') + p.q + (p.bass ? '/' + p.bass : ''); };
 
 export function intervals(q = '') {
   if (q === '5') return [0, 7];

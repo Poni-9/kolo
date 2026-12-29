@@ -29,13 +29,15 @@ export function variants(s, N = s ? scoresOf(s.id) : []) {
 const video = s => { const L = piano(s); return L.find(v => v.i === own()[s.id + ':v']) || L[0]; };
 const id = v => (now.n && !now.s ? 'n' + now.n.id : now.s.id) + '|' + v;
 export const finished = key => !!PR()[key]?.z;
+// Kdor že zna igrati, začne pri najpopolnejši stopnji: točno po posnetku, po izvedbi pianista, cela melodija z levo roko. Lažje so na izbiro.
+const RICH = ['pos3', 'vid', 'mel3', 'mel2', 'spr3'], rich = (V, key) => RICH.map(p => V.find(x => x.v.startsWith(p) && !finished(key(x.v)))).find(Boolean) || V.find(x => !finished(key(x.v)));
 // Kaj iz vadnice sodi h koraku pesmi. free: melodija je znana, zato vadnica vodi del za delom in korake šteje sama
 export function lessonFor(s, l, key) {
   const W = variants(s), f = (...P) => P.map(v => W.find(x => x.v === v || (v.endsWith(':') && x.v.startsWith(v)))?.v).find(Boolean), full = f('mel1', 'pos1:'); if (full && l < 4) return { v: full, free: 1 };
   const v = [f('vid:'), f('spr1'), f('spr1'), f('spr1'), f('mel2', 'pos2:', 'spr3'), f('mel3', 'pos3:'), f('mel2', 'pos1:', 'spr3', 'spr1'), null][l]; return v ? { v, ...(l === 0 ? { step: 0 } : l === 2 ? { step: 1 } : l === 3 ? { part: 99 } : l === 6 ? { key } : {}) } : null;
 }
 // Kje si pri tej pesmi, z besedo: na gumbu pri pesmi in v načrtu dneva
-export function where(s) { const V = variants(s), x = V.find(y => !finished(s.id + '|' + y.v)); if (!V.length) return ''; if (!x) return 'vse stopnje gredo'; const r = PR()[s.id + '|' + x.v], k = r?.p?.filter(b => b === FULL).length || 0, i = V.indexOf(x); return r?.n > 1 && r.p.some(Boolean) ? `${x.n}: ${k} od ${r.n} delov` : i ? x.n : 'od začetka'; }
+export function where(s) { const V = variants(s), x = rich(V, v => s.id + '|' + v); if (!V.length) return ''; if (!x) return 'vse stopnje gredo'; const r = PR()[s.id + '|' + x.v], k = r?.p?.filter(b => b === FULL).length || 0; return r?.n > 1 && r.p.some(Boolean) ? `${x.n}: ${k} od ${r.n} delov` : x.n; }
 export const resume = () => { const d = S.dev.vd; return d && (d.s ? song(d.s) && !song(d.s).del : d.n) ? d : null; };
 export const learning = () => [...new Set(Object.keys(PR()).map(k => k.split('|')[0]))].map(song).filter(s => s && !s.del && where(s) !== 'vse stopnje gredo').sort((a, b) => (b.lt || 0) - (a.lt || 0));
 
@@ -56,7 +58,7 @@ async function open(a) {
   if (a.video && a.id) { own()[a.id + ':v'] = a.video; dirty(true); } const s = song(a.id || a.s), all = await scores().catch(() => []); if (!here()) return; const n = a.n ? all.find(x => x.id === +a.n) : null, z = s || (n?.s && song(n.s)) || null, N = z ? scoresOf(z.id) : n ? [n] : []; now = { a, s: z, n, N, k: a.key ?? null, set: a.key != null };
   const V = (now.V = variants(now.s, now.N)), w = S.dev.vd, back = w && (now.s ? w.s === now.s.id : w.n === n?.id) ? w.v : ''; $('u-t').textContent = now.s?.t || n?.t || 'Vadnica'; $('u-0').innerHTML = ''; $('u-x').hidden = !V.length; $('u-m').hidden = V.length < 2; $('u-n').hidden = !V.length;
   const ask = now.s && !now.s.ch && !TUNES2[now.s.id] && S.dev.gkey && navigator.onLine && !now.s.chx; if (!V.length) { L?.stop(); cur = null; $('u-kl').hidden = true; return ask ? write() : empty(); } if (ask) write(true);
-  const from = (a.v && V.find(x => x.v === a.v || x.v.startsWith(a.v))) || (n && !a.v && V.find(x => x.rec === n && !finished(id(x.v)))), next = V.find(x => !finished(id(x.v))) || V[V.length - 1]; now.v = (from || V.find(x => x.v === back && !finished(id(x.v))) || next).v; load(a);
+  const from = (a.v && V.find(x => x.v === a.v || x.v.startsWith(a.v))) || (n && !a.v && V.find(x => x.rec === n && !finished(id(x.v)))), next = rich(V, id) || V[V.length - 1]; now.v = (from || V.find(x => x.v === back && !finished(id(x.v))) || next).v; load(a);
   // Prepis brez pesmi: če ga po naslovu prepozna, ponudi, da sodita skupaj
   if (n && !now.s && !n.no) { const g = same(n.t); if (g) { n.no = 1; toast(`Dodam k pesmi ${g.t}?`, () => tie(n, g.id), 'Dodaj'); } }
 }

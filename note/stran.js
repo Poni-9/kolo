@@ -1,6 +1,8 @@
 // Stran z notami: izbira posnetka, prepis, notni list s predvajanjem in popravki
-import { KEYS, ORDER } from '../js/theory.js';
-import { recs, rec, putRec, all, get, put, kill, TEST } from './shramba.js';
+import { KEYS, ORDER, TWIN, chordLabel, mod } from '../js/theory.js';
+import { ribbon } from '../js/trak.js';
+import { read, KNOWN } from './uvoz.js';
+import { recs, rec, putRec, killRec, all, get, put, kill, TEST } from './shramba.js';
 import { decode, RATE, Piano } from './zvok.js';
 
 const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), ic = n => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`, time = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`, num = (x, d = 0) => x.toFixed(d).replace('.', ',');
@@ -18,9 +20,15 @@ async function start() {
   $('z-l').innerHTML = (R.length ? '<h2>Tvoji posnetki</h2>' + R.map(r => row(r.id, r.n, `${day(r.id)}, ${time(r.d)}`, M.has(r.id) ? 'Odpri note' : 'Napiši note')).join('') : '') + (alone.length ? '<h2>Shranjene note</h2>' + alone.map(n => row(n.id, n.t, day(n.at), 'Odpri note')).join('') : '');
   $('z-l').onclick = e => { const b = e.target.closest('[data-o]'); if (b) choose(+b.dataset.o); };
 }
-async function choose(id) { const n = await get(id).catch(() => null); if (n) return show(n); const r = await rec(id).catch(() => null); if (r) return work(r); $('z-s').textContent = 'Tega posnetka ni več na tej napravi.'; start(); }
+async function choose(id) { const n = await get(id).catch(() => null); if (n) return show(n); const r = await rec(id).catch(() => null); if (r && KNOWN.test('.' + r.x)) { try { await bring(new File([r.b], r.n + '.' + r.x), r); await killRec(id); return; } catch (e) { await killRec(id).catch(() => {}); await start(); $('z-s').textContent = e.message; return; } } if (r) return work(r); $('z-s').textContent = 'Tega posnetka ni več na tej napravi.'; start(); }
+// Note, ki so že napisane (MIDI, MusicXML): brez poslušanja, akorde doda aplikacija
+async function bring(f, m = {}) {
+  const U = await read(f), id = m.id || Date.now(), plain = f.name.replace(/\.[^.]+$/, '').slice(0, 80); if (U.notes.length < 4) throw new Error('V tej datoteki je premalo tonov.');
+  const x = { id, rid: id, s: m.s || '', vid: m.vid || '', t: (m.id && m.n) || U.name || plain || 'Note', by: m.by || U.by || '', a: 0, d: U.dur, at: Date.now(), v: 1, set: {}, notes: U.notes, pedal: U.pedal, A: null, U: { hand: U.hand, G: U.G, k: U.k, f: U.f || 0, harm: U.harm, src: U.src, divs: U.divs } }; await put(x); navigator.storage?.persist?.().catch(() => {}); show(x);
+}
 $('z-f').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return; $('z-s').textContent = 'Odpiram zvok …';
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; $('z-s').textContent = 'Odpiram datoteko …';
+  if (KNOWN.test(f.name) || /midi|musicxml|\/xml/.test(f.type)) { try { await bring(f); $('z-s').textContent = ''; } catch (x) { $('z-s').textContent = x.message; } return; }
   try { const x = await decode(f), r = { id: Date.now(), s: '', n: f.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Zvok', k: 0, d: x.length / RATE, b: new Blob([f], { type: f.type || 'audio/mpeg' }), dat: 1 }; if (r.d < 3) throw new Error('Zvok je prekratek.'); if (r.d > 900) throw new Error('Zvok je daljši od 15 minut. Izberi krajšega.'); await putRec(r); $('z-s').textContent = ''; work(r, x); } catch (x) { $('z-s').textContent = x.message; }
 };
 
@@ -58,7 +66,7 @@ $('d-go').onclick = async () => {
     if (m.t === 'prenos') { if (toni) return void ($('d-kaj').textContent = 'Iščem dobe in takte …'); bar(m.p); $('d-kaj').textContent = `Nalagam mrežo za prepoznavanje tonov, ${Math.round(m.p * 100)} %`; }
     else if (m.t === 'prepis') { bar(m.p); toni = m.p >= 0.94; $('d-kaj').textContent = toni ? 'Iščem dobe in takte …' : `Prepisujem, ${Math.round(m.p * 100)} %`; if (m.p > 0.06 && m.s) $('d-cas').textContent = `Še približno ${mins(m.s / m.p * (1 - m.p))}. Stran naj ostane odprta.`; }
     else if (m.t === 'napaka') fail(m.m);
-    else if (m.t === 'prepisano') { const s = (performance.now() - t0) / 1000; store.set(SPEED, +(s / L).toFixed(3)); const n = { id: W.r.id, rid: W.r.id, s: W.r.s || '', t: W.r.n, by: '', a: W.a, d: L, at: Date.now(), v: 1, set: {}, ...m.r }; stopWork(); navigator.storage?.persist?.().catch(() => {}); try { await put(n); } catch (e) { toast(e.message); } show(n); }
+    else if (m.t === 'prepisano') { const s = (performance.now() - t0) / 1000; store.set(SPEED, +(s / L).toFixed(3)); const n = { id: W.r.id, rid: W.r.id, s: W.r.s || '', vid: W.r.vid || '', t: W.r.n, by: W.r.by || '', a: W.a, d: L, at: Date.now(), v: 1, set: {}, ...m.r }; stopWork(); navigator.storage?.persist?.().catch(() => {}); try { await put(n); } catch (e) { toast(e.message); } show(n); }
   };
   const x = W.x.slice(Math.floor(W.a * RATE), Math.ceil(W.b * RATE)); w.postMessage({ t: 'prepis', x, threads: (h => (h > 11 ? Math.min(12, h - 4) : h > 4 ? 4 : h))(navigator.hardwareConcurrency || 2) }, [x.buffer]);
 };
@@ -67,20 +75,23 @@ $('d-go').onclick = async () => {
 let n = null, M = null, w = null, EL = new Map(), BAR = [], id = 0, sel = null, src = 'zvok', speed = 1, loop = 0, from = 0, tap = null, pages = 0; const piano = new Piano(), list = $('list'), now = () => (src === 'zvok' ? au.currentTime - n.a : piano.now), playing = () => (src === 'zvok' ? !au.paused : piano.on), SIZES = [34, 40, 48];
 const send = (t, m = {}) => w.postMessage({ t, ...m });
 async function show(x) {
-  stopWork(); n = x; n.set ||= {}; view('note'); sel = tap = null; loop = 0; speed = 1; src = 'zvok'; $('ton').hidden = $('n-hint').hidden = $('n-uci').hidden = true; list.innerHTML = '<p style="padding:24px;color:#444">Pišem note …</p>'; title(); const r = await rec(n.rid).catch(() => null); setAudio(r?.b); n.has = !!r; if (!r) src = 'klavir'; piano.t = 0; bar();
-  if (!w) { w = new Worker(WORKER, { type: 'module' }); w.onmessage = e => got(e.data); w.onerror = e => { e.preventDefault(); list.innerHTML = '<p style="padding:24px;color:#444">Not ni bilo mogoče narisati. Osveži stran in poskusi znova.</p>'; w = null; }; } send('odpri', { notes: n.notes, pedal: n.pedal, A: n.A, dur: n.d }); write();
+  stopWork(); n = x; n.set ||= {}; view('note'); sel = tap = null; loop = 0; speed = 1; src = 'zvok'; $('ton').hidden = $('n-hint').hidden = $('n-pdf').hidden = $('ak').hidden = true; list.innerHTML = '<p style="padding:24px;color:#444">Pišem note …</p>'; title(); const r = await rec(n.rid).catch(() => null); setAudio(r?.b); n.has = !!r; if (!r) src = 'klavir'; piano.t = 0; bar();
+  if (!w) { w = new Worker(WORKER, { type: 'module' }); w.onmessage = e => got(e.data); w.onerror = e => { e.preventDefault(); list.innerHTML = '<p style="padding:24px;color:#444">Not ni bilo mogoče narisati. Osveži stran in poskusi znova.</p>'; w = null; }; } send('odpri', { notes: n.notes, pedal: n.pedal, A: n.A, dur: n.d, U: n.U }); write();
 }
-const title = () => { $('n-t').textContent = n.t; $('n-b').textContent = M && M.of === n.id ? `${KEYS[key()].full}, ${meter()}, ♩${M.tri ? '.' : ''} = ${Math.round(M.tempo)}` : ''; };
+const title = () => { $('n-t').textContent = n.t; $('n-b').textContent = M && M.of === n.id ? `${(M.sh && TWIN[key()]) || KEYS[key()].full}, ${meter()}, ♩${M.tri ? '.' : ''} = ${Math.round(M.tempo)}` : ''; };
 const key = () => { const k = M.keys[0][1]; return (k > 11 ? 12 : 0) + (((k + (n.set.shift || 0)) % 12) + 12) % 12; }, meter = () => (M.tri ? `${M.usual * 3}/8` : `${M.usual}/4`);
 const write = () => send('zapis', { set: n.set, title: n.t, by: n.by }), save = () => put(n).catch(e => toast(e.message));
 function draw() { id++; pages = 0; const W = list.clientWidth; send('risi', { width: W, height: Math.max(700, list.clientHeight * 1.4), scale: SIZES[n.set.vel ?? (W > 900 ? 2 : 1)] , id }); }
 function got(m) {
-  if (m.t === 'napaka') { list.innerHTML = `<p style="padding:24px;color:#444">${esc(m.m)}</p>`; return; }
-  if (m.t === 'zapisano') { M = { ...m.r, of: n.id }; n.mat = m.r.mat; save(); $('n-uci').hidden = false; if (M.fresh !== n.id) { M.fresh = n.id; rec(n.rid).then(r => { if (r?.dat && r.k !== n.mat.k) putRec({ ...r, k: n.mat.k }); }).catch(() => {}); } M.by = new Map(M.notes.map(x => [x[0], x])); piano.load(M.notes.map(x => ({ s: x[1], e: x[2], p: x[3], v: x[4] })), n.pedal, n.set.shift || 0); title(); if (!M.sure && !n.set.tap && !n.set.m && !n.set.ok) hint(); else $('n-hint').hidden = true; draw(); }
-  else if (m.t === 'strani') { if (m.id !== id) return; pages = m.n; const top = list.scrollTop; EL = new Map(); BAR = []; list.innerHTML = '<div id="takt" style="opacity:0"></div>' + Array.from({ length: m.n }, (_, i) => `<div class="str caka" data-i="${i}" style="min-height:${list.clientHeight}px"></div>`).join(''); list.scrollTop = top; send('stran', { i: 0, id }); }
+  if (m.t === 'napaka' && m.at === 'izvoz') { $('n-pdf').disabled = false; $('n-pdf').textContent = 'PDF'; toast(m.m); return; } if (m.t === 'napaka') { list.innerHTML = `<p style="padding:24px;color:#444">${esc(m.m)}</p>`; return; }
+  if (m.t === 'zapisano') { M = { ...m.r, of: n.id }; n.mat = m.r.mat; save(); $('n-pdf').hidden = false; chordsOf(); if (M.fresh !== n.id) { M.fresh = n.id; rec(n.rid).then(r => { if (r?.dat && r.k !== n.mat.k) putRec({ ...r, k: n.mat.k }); }).catch(() => {}); } M.by = new Map(M.notes.map(x => [x[0], x])); piano.load(M.notes.map(x => ({ s: x[1], e: x[2], p: x[3], v: x[4] })), n.pedal, n.set.shift || 0); title(); if (!M.sure && !n.set.tap && !n.set.m && !n.set.ok) hint(); else $('n-hint').hidden = true; draw(); }
+  else if (m.t === 'strani') { if (m.id !== id) return; pages = m.n; const top = list.scrollTop; EL = new Map(); BAR = []; list.innerHTML = '<div id="takt" style="opacity:0"></div>' + Array.from({ length: m.n }, (_, i) => `<div class="str caka" data-i="${i}" style="min-height:${list.clientHeight}px"></div>`).join(''); list.scrollTop = top; paint(); send('stran', { i: 0, id }); }
   else if (m.t === 'stran') { if (m.id !== id) return; const E = list.querySelector(`[data-i="${m.i}"]`); E.innerHTML = m.svg; E.classList.remove('caka'); E.style.minHeight = ''; for (const g of E.querySelectorAll('g.note')) { const k = parseInt(g.id.slice(1)); if (!EL.has(k)) EL.set(k, []); EL.get(k).push(g); } for (const g of E.querySelectorAll('g.measure')) BAR.push(g); if (m.i + 1 < pages) send('stran', { i: m.i + 1, id }); if (sel != null) mark(); follow(true); }
   else if (m.t === 'izvoz') give(m);
 }
+// Akord, ki zveni zdaj, je vedno na vrhu, ob njem naslednji
+let CH = [], ci = -2; function chordsOf() { const m = n.mat, d = n.set.shift || 0, k = key(), at = q => { const i = Math.min(m.sec.length - 2, Math.floor(q)); return m.sec[i] + (m.sec[i + 1] - m.sec[i]) * (q - i); }; CH = m.ch.map(([q, c]) => [at(q), chordLabel({ r: mod(c.r + d, 12), q: c.q, b: c.b < 0 ? -1 : mod(c.b + d, 12) }, k, M.sh)]); ci = -2; $('ak').hidden = !CH.length; }
+function chordNow(t) { let i = -1; while (CH[i + 1] && CH[i + 1][0] <= t + 0.06) i++; if (i < 0 && CH[0]?.[0] - t < 1.5) i = 0; if (i === ci) return; ci = i; ribbon($('ak'), CH.map(c => c[1]), i); }
 let rt = 0, rw = 0; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (document.body.dataset.v === 'note' && M && list.clientWidth !== rw) { rw = list.clientWidth; draw(); } }, 250); }).observe(list);
 function hint() { const H = $('n-hint'); H.innerHTML = `<span>Tempo na posnetku niha, zato takti morda niso prav razdeljeni.</span><button class="b" data-tap>Natapkaj takte</button><button class="ic" data-ok aria-label="Skrij">${ic('x')}</button>`; H.hidden = false; H.onclick = e => { if (e.target.closest('[data-tap]')) tapping(); else if (e.target.closest('[data-ok]')) { H.hidden = true; n.set.ok = 1; save(); } }; }
 
@@ -93,7 +104,7 @@ function seek(t) { t = Math.max(0, Math.min(len(), t)); if (src === 'zvok') au.c
 let raf = 0; function tick() { cancelAnimationFrame(raf); if (document.body.dataset.v !== 'note') return pause(); paint(); if (playing()) raf = requestAnimationFrame(tick); else bar(); }
 function paint() {
   if (!M) return; let t = now(); if (playing()) { const end = loop ? M.bars[from + loop]?.[0] ?? M.end : len(); if (t >= end - 0.01) { if (loop) { seek(M.bars[from][0]); t = M.bars[from][0]; } else { pause(); t = len(); } } } $('g-c').textContent = time(t); if (document.activeElement !== $('g-t') || playing()) $('g-t').value = t / len() * 1000; $('g-t').setAttribute('aria-valuetext', time(t));
-  const on = new Set(); for (const x of M.notes) if (x[1] <= t + 0.02 && Math.max(x[2], x[1] + 0.12) > t) on.add(x[0]); for (const i of lit) if (!on.has(i)) for (const g of EL.get(i) || []) g.classList.remove('zdaj', 'r', 'l'); for (const i of on) if (!lit.has(i)) for (const g of EL.get(i) || []) g.classList.add('zdaj', M.by.get(i)[5] ? 'r' : 'l'); lit = on; follow();
+  const on = new Set(); for (const x of M.notes) if (x[1] <= t + 0.02 && Math.max(x[2], x[1] + 0.12) > t) on.add(x[0]); for (const i of lit) if (!on.has(i)) for (const g of EL.get(i) || []) g.classList.remove('zdaj', 'r', 'l'); for (const i of on) if (!lit.has(i)) for (const g of EL.get(i) || []) g.classList.add('zdaj', M.by.get(i)[5] ? 'r' : 'l'); lit = on; chordNow(t); follow();
 }
 function follow(force) {
   if (!M) return; const i = barAt(now()), g = BAR[i]; if (!g) return; if (i === lastBar && !force) return; lastBar = i; const L = list.getBoundingClientRect(), r = g.getBoundingClientRect(), T = $('takt'); if (!T) return; T.style.cssText = `left:${r.left - L.left}px;top:${r.top - L.top + list.scrollTop - 4}px;width:${r.width}px;height:${r.height + 8}px;opacity:1`;
@@ -116,7 +127,7 @@ function change(old, msg) { save(); write(); if (msg) toast(msg, () => { n.set =
 // ---------- Popravi zapis ----------
 // Nazaj v aplikacijo: če si prišel od tam, korak nazaj, da v zgodovini ne nastajajo nove strani
 const HOME = './' + (TEST ? '?preizkus' : ''), came = document.referrer && new URL(document.referrer).pathname.replace(/index\.html$/, '') === new URL('./', location.href).pathname; for (const a of document.querySelectorAll('a[href="./"]')) { a.href = HOME; a.onclick = e => { if (came) { e.preventDefault(); history.back(); } }; }
-$('n-uci').onclick = () => { pause(); let ok = came; if (ok) try { localStorage.setItem('kolo-uci', Date.now() + '|' + n.id); } catch { ok = false; } ok ? history.back() : location.replace(HOME + (TEST ? '&' : '?') + 'uci=' + n.id); };
+const lesson = () => { pause(); let ok = came; if (ok) try { localStorage.setItem('kolo-uci', Date.now() + '|' + n.id); } catch { ok = false; } ok ? history.back() : location.replace(HOME + (TEST ? '&' : '?') + 'uci=' + n.id); };
 $('n-set').onclick = () => { if (!M) return; pause(); unselect(); settings(); };
 function settings() {
   const s = n.set, k = key(), mol = k > 11, K = KEYS.map((x, i) => [i, x.full]).filter(([i]) => (i > 11) === mol), base = M.keys[0][1], T = s.m ? (s.tri ? s.m * 3 + '/8' : s.m + '/4') : '', b = (g, L, on) => `<div class="vkup" data-g="${g}">${L.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(v) === String(on)}">${t}</button>`).join('')}</div>`, h = s.half || 1, bpm = M.tempo / h;
@@ -137,11 +148,18 @@ function tapping() {
   $('tp-k').onclick = () => { const L = tap; end(); const old = structuredClone(n.set); delete n.set.m; delete n.set.o; delete n.set.half; n.set.tap = L; change(old, `Takti so poravnani na ${L.length} dotikov.`); }; bar();
 }
 
-// ---------- Shrani, natisni ----------
-$('n-out').onclick = () => { if (!M) return; pause(); unselect(); sheet(head('Shrani ali natisni') + `<button class="vr" data-e="xml"><span class="grow"><b>MusicXML</b><span class="m">za MuseScore in druge programe za note</span></span></button><button class="vr" data-e="midi"><span class="grow"><b>MIDI</b><span class="m">točno tako, kot je bilo zaigrano</span></span></button><button class="vr" data-e="tisk"><span class="grow"><b>Natisni ali shrani PDF</b></span></button><button class="vr" data-e="brisi" style="color:var(--bad)"><span class="grow"><b>Izbriši te note</b><span class="m">posnetek ostane</span></span></button>`, E => { E.onclick = async e => { const x = e.target.closest('button'); if (!x) return; shut(); const k = x.dataset.e; if (k === 'xml' || k === 'midi') send('izvoz', { kind: k }); else if (k === 'tisk') print_(); else if (k === 'brisi') { const o = n; await kill(o.id).catch(() => {}); pause(); await start(); toast('Note so izbrisane.', async () => { await put(o); show(o); }); } }; }); };
-function give({ kind, data }) { const f = new File([data], `${n.t.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Note'}.${kind === 'midi' ? 'mid' : 'musicxml'}`, { type: kind === 'midi' ? 'audio/midi' : 'application/vnd.recordare.musicxml+xml' }); if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) return navigator.share({ files: [f] }).catch(e => e.name !== 'AbortError' && down(f)); down(f); }
-function down(f) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); toast('Shranjeno: ' + f.name); }
-let printing = null; function print_() { id++; pages = 0; const my = id, P = []; printing = got; const T = `<div id="tisk" style="padding:0 10px 6px"><h1 style="font-size:26px">${esc(n.t)}</h1>${n.by ? `<p>${esc(n.by)}</p>` : ''}</div>`, g = m => { if (m.id !== my) return got(m); if (m.t === 'strani') { pages = m.n; send('stran', { i: 0, id: my }); } else if (m.t === 'stran') { P.push(m.svg); if (P.length < pages) send('stran', { i: P.length, id: my }); else { w.onmessage = e => got(e.data); list.innerHTML = T + P.map(s => `<div class="str" style="width:100%">${s}</div>`).join(''); EL = new Map(); BAR = []; setTimeout(() => { window.print(); draw(); }, 200); } } }; w.onmessage = e => g(e.data); send('risi', { width: 740, height: 960, scale: 36, id: my }); }
+// ---------- Shrani ----------
+$('n-out').onclick = () => { if (!M) return; pause(); unselect(); const row = (e, t, m, c = '') => `<button class="vr" data-e="${e}"${c}><span class="grow"><b>${t}</b>${m ? `<span class="m">${m}</span>` : ''}</span></button>`; sheet(head('Shrani') + row('pdf', 'PDF', 'A4, akord nad vsakim taktom') + row('xml', 'MusicXML', 'za MuseScore in druge programe za note') + row('midi', 'MIDI', 'točno tako, kot je bilo zaigrano') + row('ime', 'Naslov in izvajalec', 'izpišeta se na vrhu PDF-ja') + row('uci', 'Vadi po delih', 'desna, leva, obe, v tempu') + row('brisi', 'Izbriši te note', 'posnetek ostane', ' style="color:var(--bad)"'), E => { E.onclick = async e => { const x = e.target.closest('button'); if (!x) return; shut(); const k = x.dataset.e; if (k === 'pdf') print_(); else if (k === 'xml' || k === 'midi') send('izvoz', { kind: k }); else if (k === 'ime') naming(); else if (k === 'uci') lesson(); else if (k === 'brisi') { const o = n; await kill(o.id).catch(() => {}); pause(); await start(); toast('Note so izbrisane.', async () => { await put(o); show(o); }); } }; }); };
+function naming() { sheet(head('Naslov in izvajalec') + `<form id="s-i"><h3>Naslov</h3><input class="f p" id="s-t" maxlength="90" value="${esc(n.t)}"><h3>Izvajalec</h3><input class="f p" id="s-by" maxlength="90" placeholder="Kdo igra na posnetku" value="${esc(n.by)}"><div class="row"><button class="b w grow">Shrani</button></div></form>`, E => { E.onclick = e => { if (e.target.closest('[data-x]')) shut(); }; $('s-i').onsubmit = e => { e.preventDefault(); n.t = $('s-t').value.trim() || n.t; n.by = $('s-by').value.trim(); save(); title(); write(); shut(); }; }); }
+const NAME = () => n.t.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Note', touch = () => matchMedia('(pointer:coarse)').matches;
+$('n-pdf').onclick = () => { if (M) { pause(); unselect(); print_(); } };
+function print_() { const B = $('n-pdf'); if (B.disabled) return; B.disabled = true; B.textContent = 'Pišem …'; send('izvoz', { kind: 'pdf' }); }
+function give({ kind, data, n: pages_ }) {
+  if (kind === 'pdf') { $('n-pdf').disabled = false; $('n-pdf').textContent = 'PDF'; } const T = { pdf: ['pdf', 'application/pdf'], midi: ['mid', 'audio/midi'], xml: ['musicxml', 'application/vnd.recordare.musicxml+xml'] }[kind], f = new File([data], `${NAME()}.${T[0]}`, { type: T[1] }), can = touch() && navigator.canShare?.({ files: [f] }); if (!can) return down(f);
+  // Na telefonu izbereš: shrani na napravo ali pošlji v drugo aplikacijo
+  sheet(head(kind === 'pdf' ? 'PDF je pripravljen' : f.name) + `<p class="m">${esc(f.name)}${pages_ ? `, ${pages_} ${pages_ === 1 ? 'stran' : 'strani'}` : ''}</p><div class="row"><button class="b w grow" data-s>Shrani na napravo</button><button class="b grow" data-d>Pošlji ali odpri v …</button></div>`, E => { E.onclick = e => { const x = e.target.closest('button'); if (!x) return; if ('s' in x.dataset) down(f); else if ('d' in x.dataset) navigator.share({ files: [f] }).catch(e => e.name !== 'AbortError' && down(f)); shut(); }; });
+}
+function down(f) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60e3); toast('Shranjeno: ' + f.name); }
 
 // Odpre se s posnetkom (#r=…) ali z izbiro
 const go = () => { const r = new URLSearchParams(location.hash.slice(1)).get('r'); if (r) choose(+r); else start(); }; addEventListener('hashchange', go); addEventListener('pagehide', () => { au.pause(); piano.pause(); }); if (TEST) globalThis.NOTE = { get n() { return n; }, get M() { return M; }, get EL() { return EL; }, get BAR() { return BAR; }, piano, au, show, put, get, putRec, now, W: () => W };

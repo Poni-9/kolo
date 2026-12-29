@@ -1,6 +1,7 @@
 // Vadnica: en sam predvajalnik za vse, česar se učiš. Del za delom: desna, leva, obe, v tempu. Pokaže, da ti frazo poiskati na uho, počaka na vsak ton ali igra s tabo.
 import { S, dev } from './store.js';
-import { noteName, chordText } from './theory.js';
+import { noteName, chordText, chordLabel } from './theory.js';
+import { ribbon } from './trak.js';
 import { piano, note, hush, unlock, context, now, output } from './sound.js';
 import { Fall } from './fall.js';
 import { Listener } from './listen.js';
@@ -12,7 +13,7 @@ export const STEPS = [['r', 'Desna', 1], ['l', 'Leva', 2], ['o', 'Obe', 4], ['o'
 const MODES = [['poglej', 'Pokaži'], ['uho', 'Na uho'], ['cakaj', 'Počakaj'], ['zraven', 'Skupaj']];
 // Risar not teče v ozadju in se zažene šele, ko prvič pogledaš note
 let W = null, ids = 0; const jobs = new Map();
-export function engrave(M, a, z, width, scale) { if (!W) { W = new Worker('app/note-delavec.js', { type: 'module' }); W.onmessage = ({ data: d }) => { const j = jobs.get(d.id); if (!j) return; jobs.delete(d.id); d.t === 'list' ? j[0](d.svg) : j[1](new Error('Not ni bilo mogoče narisati.')); }; W.onerror = e => { e.preventDefault(); for (const j of jobs.values()) j[1](new Error('Risar not se ni naložil.')); jobs.clear(); W = null; }; } const id = ++ids; return new Promise((ok, no) => { jobs.set(id, [ok, no]); W.postMessage({ t: 'list', id, mat: { notes: (M.raw || M.notes).map(n => n.slice(0, 4)), bars: M.bars, k: M.k, tri: M.tri, ch: (M.ch || []).map(([q, c]) => [q, chordText(c, M.k)]).filter((x, i, L) => !i || x[1] !== L[i - 1][1]) }, a, z, width, scale }); }); }
+export function engrave(M, a, z, width, scale) { if (!W) { W = new Worker('app/note-delavec.js', { type: 'module' }); W.onmessage = ({ data: d }) => { const j = jobs.get(d.id); if (!j) return; jobs.delete(d.id); d.t === 'list' ? j[0](d.svg) : j[1](new Error('Not ni bilo mogoče narisati.')); }; W.onerror = e => { e.preventDefault(); for (const j of jobs.values()) j[1](new Error('Risar not se ni naložil.')); jobs.clear(); W = null; }; } const id = ++ids; return new Promise((ok, no) => { jobs.set(id, [ok, no]); W.postMessage({ t: 'list', id, mat: { notes: (M.raw || M.notes).map(n => n.slice(0, 4)), bars: M.bars, k: M.k, tri: M.tri, ch: (M.ch || []).map(([q, c]) => [q, chordLabel(c, M.k)]).filter((x, i, L) => !i || x[1] !== L[i - 1][1]) }, a, z, width, scale }); }); }
 
 export class Lesson {
   constructor(host, cb = {}) {
@@ -23,7 +24,7 @@ export class Lesson {
   }
   // Oder: note, padajoči toni in tipke; vadnica po izvedbi ima tu posnetek (watch.js)
   stage(E, N) {
-    E.innerHTML = `<div class="partit" data-list hidden></div><div class="padec"><div data-pad></div><button class="ic" data-u="note" aria-label="Pokaži note" aria-pressed="false">${ic('nota')}</button></div>`; N.innerHTML = MODES.map(([m, t]) => `<button data-m="${m}">${t}</button>`).join(''); this.fall = new Fall(this.q('[data-pad]'), { key: (m, v) => this.touch(m, v) });
+    E.innerHTML = `<div class="trak" data-trak role="img" hidden></div><div class="partit" data-list hidden></div><div class="padec"><div data-pad></div><button class="ic" data-u="note" aria-label="Pokaži note" aria-pressed="false">${ic('nota')}</button></div>`; N.innerHTML = MODES.map(([m, t]) => `<button data-m="${m}">${t}</button>`).join(''); this.fall = new Fall(this.q('[data-pad]'), { key: (m, v) => this.touch(m, v) });
     this.ear = new Listener({ hit: m => { this.flash.set(m, performance.now()); }, miss: m => this.miss(m), next: () => this.next(), key: (m, v) => { if (v) this.keys.set(m, 'r'); else this.keys.delete(m); } }); this.flash = new Map(); this.keys = new Map();
   }
   close() { this.stop(); this.fall?.close(); this.E.removeEventListener('click', this.tap); document.removeEventListener('tiho', this.shy); if (this.url) URL.revokeObjectURL(this.url); this.url = ''; this.dead = true; }
@@ -43,7 +44,7 @@ export class Lesson {
   get all() { return this.part >= this.D.length; }
   seg() {
     const M = this.M, d = this.all ? { a: 0, z: M.bars.length } : this.D[this.part], s = between(M, d.a, d.z), h = STEPS[this.step][0]; this.S = { ...s, ...d }; this.L = s.notes; this.hand = h; this.mine = s.notes.filter(n => h === 'o' || n[3] === h); this.pos = s.o; this.err = 0; this.W = null;
-    const show = { ...M, notes: s.notes }; this.fall.load(show, { range: this.mine.length ? this.mine : s.notes, fingers: S.dev.prs !== 0 }); fingers(M, d.a, d.z).then(ok => ok && !this.dead && this.S.a === d.a && this.fall.paint()).catch(() => {}); this.ui(); this.draw(); this.score();
+    this.names(); const show = { ...M, notes: s.notes }; this.fall.load(show, { range: this.mine.length ? this.mine : s.notes, fingers: S.dev.prs !== 0 }); fingers(M, d.a, d.z).then(ok => ok && !this.dead && this.S.a === d.a && this.fall.paint()).catch(() => {}); this.ui(); this.draw(); this.score();
   }
   go(part, step) { const on = this.on; this.stop(); this.part = Math.max(0, Math.min(this.D.length, part)); this.step = step ?? this.first(this.part); this.rate = this.pace(this.step); this.seg(); if (on) this.start(); this.cb.move?.(this.part, this.step); }
 
@@ -106,8 +107,11 @@ export class Lesson {
   }
   draw() {
     if (!this.M) return; const on = new Map(this.keys), t = performance.now(); let want = null, only = null; if (this.mode === 'uho' && this.on) only = this.found; if (this.hears && this.on) { if (!this.play1) want = this.W?.[this.j]?.want || new Map(); else want = new Map(); for (const [m, x] of this.flash) if (t - x < 260) on.set(m, want.get(m) || this.lastW?.get(m) || 'r'); else this.flash.delete(m); } else if (this.on) for (const n of this.L) { if (n[0] > this.pos + 0.02) break; if (n[0] + Math.max(0.14, n[1] * 0.94) > this.pos && (this.mode !== 'poglej' || this.audible(n))) on.set(n[2], n[3]); }
-    if (only && !this.tip) want = null; this.fall.draw(this.pos, { on, want, only, bad: this.bad, dim: this.hand === 'o' ? '' : this.hand === 'r' ? 'l' : 'r' }); this.follow(on, want);
+    if (only && !this.tip) want = null; this.chordNow(this.hears && this.on && !this.play1 ? this.W?.[this.j]?.q ?? this.pos : Math.max(this.pos, this.S.o)); this.fall.draw(this.pos, { on, want, only, bad: this.bad, dim: this.hand === 'o' ? '' : this.hand === 'r' ? 'l' : 'r' }); this.follow(on, want);
   }
+  // Akord, ki je na vrsti zdaj, je vedno na vrhu, za njim naslednji
+  names() { const C = []; for (const [q, c] of this.M.ch || []) { const t = chordLabel(c, this.M.k); if (C[C.length - 1]?.[1] !== t) C.push([q, t]); } this.C = C; this.ci = -2; this.q('[data-trak]').hidden = !C.length; }
+  chordNow(p) { const C = this.C; if (!C?.length) return; let i = -1; while (C[i + 1] && C[i + 1][0] <= p + 0.06) i++; if (i < 0) i = 0; if (i !== this.ci) ribbon(this.q('[data-trak]'), C.map(c => c[1]), (this.ci = i)); }
   stop() { const was = this.on; this.run = null; this.on = this.busy = this.play1 = false; clearInterval(this.timer); clearTimeout(this.again); this.maps = null; if (this.src) { this.src.pause(); this.src = null; } if (was) hush(); this.ear.stop(); this.keys.clear(); this.bad.clear(); if (this.M && was) { this.pos = this.S.o; this.ui(); this.draw(); } else if (this.M) this.play_(); }
 
   // ---------- Izvirni posnetek ----------
